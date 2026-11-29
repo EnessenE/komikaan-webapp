@@ -19,6 +19,9 @@ export interface GTFSSearchStop {
     dataOrigin: string;
     stopType: StopType;
 
+    /** Dutch municipality (gemeente) derived from the coordinates, if in NL. */
+    place: string | null;
+
     departures: GTFSStopTime[];
 }
 
