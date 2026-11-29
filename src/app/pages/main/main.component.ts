@@ -31,6 +31,7 @@ import { GTFSStop } from '../../models/gtfsstop';
 import { GTFSSearchStop } from '../../models/gtfssearchstop';
 import { NearbyData } from '../../models/nearby-data';
 import { Title } from '@angular/platform-browser';
+import { flagEmoji, placeLabel } from '../../utils/place.utils';
 
 export interface StopTypeInfo {
   icon: string;      // bootstrap-icons class (bi-...) or emoji
@@ -222,6 +223,14 @@ export class MainComponent implements OnInit, OnDestroy {
       i = idx + q.length;
     }
     return parts;
+  }
+
+  flagOf(country: string | null | undefined): string {
+    return flagEmoji(country);
+  }
+
+  placeText(place: string | null | undefined, province: string | null | undefined): string {
+    return placeLabel(place, province);
   }
 
   /** Map an ExtendedRouteType name (e.g. "RailwayService") to an icon + label + badge class. */

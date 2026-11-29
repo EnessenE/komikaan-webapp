@@ -20,6 +20,15 @@ export interface GTFSStop {
     dataOrigin: string;
     stopType: StopType;
 
+    /** Municipality/city derived from the coordinates (see get_place_info). */
+    place: string | null;
+
+    /** Province/region of the place. */
+    province: string | null;
+
+    /** ISO 3166-1 alpha-3 country code, for rendering a flag emoji. */
+    country: string | null;
+
     departures: GTFSStopTime[];
     relatedStops: GTFSStop[];
     mergedStops: GTFSStop[];

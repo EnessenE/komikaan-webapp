@@ -224,6 +224,10 @@ $z-index-map: 1;
 .result-place {
   color: #64748b;
   font-size: 0.78rem;
+
+  .place-flag {
+    margin-right: 0.15rem;
+  }
 }
 
 .result-chevron {

@@ -13,6 +13,7 @@ import { LeafletModule, LeafletControlLayersConfig } from '@bluehalo/ngx-leaflet
 // Project Imports
 import { ApiService } from '../../services/api.service';
 import { GTFSStop } from '../../models/gtfsstop';
+import { flagEmoji, placeLabel } from '../../utils/place.utils';
 import { TimeOnlySelectionComponent } from '../../comps/time-only-selection/time-only-selection.component';
 import { TrackSelectionComponent } from '../../comps/track-selection/track-selection.component';
 import { LoadingComponent } from '../../comps/loading/loading.component';
@@ -158,6 +159,14 @@ export class DeparturesComponent implements OnInit, OnDestroy {
     // stopType can arrive as a number when the value is not a named enum member; stringify before using string methods
     get stopTypeText(): string {
         return this.stop?.stopType?.toString() ?? '';
+    }
+
+    flagOf(country: string | null | undefined): string {
+        return flagEmoji(country);
+    }
+
+    placeText(place: string | null | undefined, province: string | null | undefined): string {
+        return placeLabel(place, province);
     }
 
     getStopTypeIcon(type: string | undefined): string {

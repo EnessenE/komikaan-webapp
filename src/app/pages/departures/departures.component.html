@@ -24,6 +24,14 @@
                         <!-- 1. TITLE ROW -->
                         <h1 class="display-5 fw-bold mb-2 text-dark">{{ stop.name }}</h1>
 
+                        <!-- Place (flag + municipality, province) -->
+                        @if (stop.place) {
+                            <p class="text-muted mb-2 place-line">
+                                <span class="place-flag">{{ flagOf(stop.country) }}</span>
+                                {{ placeText(stop.place, stop.province) }}
+                            </p>
+                        }
+
                         <!-- 2. METADATA ROW (Badges & Type) -->
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <span
