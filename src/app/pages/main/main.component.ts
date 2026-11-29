@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, OnDestroy  } from '@angular/core';
 import { CommonModule } from '@angular/common'; // Import CommonModule for pipes/directives
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Subject, Subscription } from 'rxjs';
-import { debounceTime } from 'rxjs/operators';
+import { Subject, Subscription, of } from 'rxjs';
+import { debounceTime, distinctUntilChanged, switchMap, catchError } from 'rxjs/operators';
 
 // Leaflet
 import {
@@ -27,11 +27,21 @@ import { NgbAccordionModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap
 // Project Imports
 import { ApiService } from '../../services/api.service';
 import { ErrorComponent } from '../../comps/error/error.component';
-import { StopComponent } from '../../comps/stop/stop.component';
 import { GTFSStop } from '../../models/gtfsstop';
 import { GTFSSearchStop } from '../../models/gtfssearchstop';
 import { NearbyData } from '../../models/nearby-data';
 import { Title } from '@angular/platform-browser';
+
+export interface StopTypeInfo {
+  icon: string;      // bootstrap-icons class (bi-...) or emoji
+  label: string;
+  cssClass: string;
+}
+
+export interface NamePart {
+  text: string;
+  match: boolean;
+}
 
 @Component({
     changeDetection: ChangeDetectionStrategy.Default,
@@ -43,8 +53,7 @@ import { Title } from '@angular/platform-browser';
     LeafletModule,
     NgbTooltipModule,
     NgbAccordionModule,
-    ErrorComponent,
-    StopComponent
+    ErrorComponent
   ],
   templateUrl: './main.component.html',
   styleUrls: ['./main.component.scss'],
@@ -58,6 +67,18 @@ export class MainComponent implements OnInit, OnDestroy {
   error: HttpErrorResponse | undefined;
   location: { lat: number; lng: number } | undefined;
 
+  // Search UI state
+  searchText = '';          // last submitted query (for highlighting / empty states)
+  hasSearched = false;
+  selectedIndex = -1;       // keyboard-highlighted result
+  readonly initialVisibleCount = 12;
+  showAll = false;          // show the full result list instead of the first page
+
+  get visibleStops(): GTFSSearchStop[] {
+    if (!this.foundStops) return [];
+    return this.showAll ? this.foundStops : this.foundStops.slice(0, this.initialVisibleCount);
+  }
+
   // Search
   private searchInputSubject = new Subject<string>();
   private searchSubscription!: Subscription;
@@ -66,7 +87,7 @@ export class MainComponent implements OnInit, OnDestroy {
   map!: Map;
   markerLayers: FeatureGroup = featureGroup();
   mapFitToBounds!: LatLngBounds;
-  
+
   layersControl: LeafletControlLayersConfig = {
     baseLayers: {},
     overlays: {},
@@ -84,15 +105,41 @@ export class MainComponent implements OnInit, OnDestroy {
 
   layers: Layer[] = [this.baseLayer, this.markerLayers];
 
-  constructor(private apiService: ApiService, private titleService: Title) {}
+  constructor(private apiService: ApiService, private titleService: Title, private router: Router) {}
 
   ngOnInit(): void {
     this.titleService.setTitle("komikaan.nl - Search")
-    // Search Debounce Logic
+    // Search Debounce Logic — switchMap cancels stale in-flight requests so
+    // results always match the latest input, no matter how fast responses return
     this.searchSubscription = this.searchInputSubject
-      .pipe(debounceTime(500))
-      .subscribe((searchText) => this.performSearch(searchText));
-    
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        switchMap((text) => {
+          const query = text.trim();
+          this.searchText = query;
+          this.hasSearched = true;
+          this.selectedIndex = -1;
+          this.showAll = false;
+          if (!query) {
+            this.loading = false;
+            return of([] as GTFSSearchStop[]);
+          }
+          this.loading = true;
+          return this.apiService.GetStops(query).pipe(
+            catchError((err) => {
+              this.handleError(err);
+              return of([] as GTFSSearchStop[]);
+            })
+          );
+        })
+      )
+      .subscribe((data) => {
+        this.loading = false;
+        this.foundStops = data;
+        this.updateMapMarkers(data, []); // Clear vehicles on manual search
+      });
+
     // Fix map rendering issues on init
     setTimeout(() => this.invalidateMap(), 100);
   }
@@ -125,23 +172,68 @@ export class MainComponent implements OnInit, OnDestroy {
     this.searchInputSubject.next(input.value);
   }
 
-  private performSearch(searchText: string): void {
-    if (!searchText.trim()) {
-      this.foundStops = [];
+  onSearchKeydown(event: KeyboardEvent, input: HTMLInputElement): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.clearSearch(input);
       return;
     }
+    const stops = this.visibleStops;
+    if (stops.length === 0) return;
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        this.selectedIndex = Math.min(this.selectedIndex + 1, stops.length - 1);
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        this.selectedIndex = Math.max(this.selectedIndex - 1, -1);
+        break;
+      case 'Enter': {
+        event.preventDefault();
+        const idx = this.selectedIndex >= 0 ? this.selectedIndex : 0;
+        const stop = stops[idx];
+        if (stop) this.router.navigate(['/stops', stop.id, stop.stopType]);
+        break;
+      }
+    }
+  }
 
-    this.loading = true;
-    this.foundStops = [];
+  clearSearch(input: HTMLInputElement): void {
+    input.value = '';
+    this.searchInputSubject.next('');
+  }
 
-    this.apiService.GetStops(searchText).subscribe({
-      next: (data) => {
-        this.loading = false;
-        this.foundStops = data;
-        this.updateMapMarkers(data, []); // Clear vehicles on manual search
-      },
-      error: (err) => this.handleError(err),
-    });
+  /** Split a result name into parts so the matched query text can be highlighted. */
+  highlightParts(name: string): NamePart[] {
+    const q = this.searchText.toLowerCase();
+    if (!q) return [{ text: name, match: false }];
+    const lower = name.toLowerCase();
+    const parts: NamePart[] = [];
+    let i = 0;
+    while (i < name.length) {
+      const idx = lower.indexOf(q, i);
+      if (idx === -1) {
+        parts.push({ text: name.slice(i), match: false });
+        break;
+      }
+      if (idx > i) parts.push({ text: name.slice(i, idx), match: false });
+      parts.push({ text: name.slice(idx, idx + q.length), match: true });
+      i = idx + q.length;
+    }
+    return parts;
+  }
+
+  /** Map an ExtendedRouteType name (e.g. "RailwayService") to an icon + label + badge class. */
+  typeInfo(stopType: string | number): StopTypeInfo {
+    const t = String(stopType);
+    if (/rail|train/i.test(t))   return { icon: 'bi-train-front',        label: 'Train', cssClass: 'badge-train' };
+    if (/metro|underground|urbanrailway/i.test(t)) return { icon: 'bi-train-lightrail-front', label: 'Metro', cssClass: 'badge-metro' };
+    if (/tram/i.test(t))          return { icon: '🚊', label: 'Tram',  cssClass: 'badge-tram' };
+    if (/bus/i.test(t))           return { icon: 'bi-bus-front',          label: 'Bus',   cssClass: 'badge-bus' };
+    if (/coach/i.test(t))         return { icon: '🚌', label: 'Coach', cssClass: 'badge-coach' };
+    if (/ferry/i.test(t))         return { icon: '⛴️', label: 'Ferry', cssClass: 'badge-ferry' };
+    return { icon: '🚏', label: t || 'Stop', cssClass: 'badge-other' };
   }
 
   // --- Geolocation Logic ---
@@ -153,7 +245,7 @@ export class MainComponent implements OnInit, OnDestroy {
     }
 
     this.gettingLocation = true;
-    
+
     navigator.geolocation.getCurrentPosition(
       (position) => {
         this.gettingLocation = false;
@@ -206,7 +298,7 @@ export class MainComponent implements OnInit, OnDestroy {
             <strong>${stop.name}</strong><br>
           <a href="/stops/${encodeURIComponent(stop.id)}/${encodeURIComponent(stop.stopType)}" class="btn-link">View Departures</a>
         </div>`;
-        
+
         stopCircle.bindPopup(popupContent);
         this.markerLayers.addLayer(stopCircle);
       });

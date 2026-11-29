@@ -1,6 +1,6 @@
 <!-- Full Screen Layout Container -->
 <div class="app-container">
-  
+
   <!-- Error Toast/Banner -->
   @if (error) {
     <div class="error-container">
@@ -19,35 +19,45 @@
     <div class="search-card card shadow-sm">
       <div class="card-body">
         <label for="stopSearch" class="form-label fw-bold">Find a Station</label>
-        
-        <div class="input-group mb-3">
-          <span class="input-group-text bg-white border-end-0">
-             🔍
-          </span>
+
+        <div class="search-input-wrap">
+          <i class="bi bi-search search-icon"></i>
           <input
+            #searchInput
             id="stopSearch"
-            type="search"
-            class="form-control border-start-0 ps-0"
+            type="text"
+            class="form-control"
             placeholder="E.g. Utrecht Centraal"
             [value]="originStop?.name || ''"
             (input)="onSearchInputChange($event)"
+            (keydown)="onSearchKeydown($event, searchInput)"
             autocomplete="off"
           />
+          @if (loading) {
+            <span class="spinner-border spinner-border-sm search-spinner" role="status" aria-label="Searching"></span>
+          } @else if (searchInput.value) {
+            <button type="button" class="clear-btn" (click)="clearSearch(searchInput)" aria-label="Clear search">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          }
         </div>
+        <small class="kbd-hint d-block mt-2 text-center">
+          <kbd>↑</kbd><kbd>↓</kbd> navigate &nbsp;·&nbsp; <kbd>Enter</kbd> open &nbsp;·&nbsp; <kbd>Esc</kbd> clear
+        </small>
 
         <!-- Geolocation Button -->
-        <button 
-          class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2"
+        <button
+          class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2 mt-2"
           (click)="getNearbyStops()"
           [disabled]="gettingLocation">
           @if(gettingLocation) {
             <span class="spinner-border spinner-border-sm" role="status"></span>
             <span>Locating...</span>
           } @else {
-            <span>📍 Nearby Stops based on your GPS</span>
+            <span><i class="bi bi-geo-alt"></i> Nearby stops based on your GPS</span>
           }
         </button>
-        
+
         @if (location) {
           <small class="text-success d-block mt-2 text-center">
             <i class="bi bi-check-circle-fill"></i> Location found
@@ -58,7 +68,7 @@
 
     <!-- Results List -->
     <div class="results-area mt-3">
-      @if (loading) {
+      @if (loading && !(foundStops && foundStops.length > 0)) {
         <div class="text-center py-4">
           <div class="spinner-border text-primary" role="status"></div>
           <p class="mt-2 text-muted">Searching the network...</p>
@@ -66,27 +76,56 @@
       }
 
       @if (foundStops && foundStops.length > 0) {
-        <h6 class="text-uppercase text-muted small fw-bold mb-2">Results</h6>
-        <div class="list-group shadow-sm">
-          @for (stop of foundStops; track $index) {
-            <a [routerLink]="['/stops', stop.id, stop.stopType]" 
-               class="list-group-item list-group-item-action d-flex align-items-center justify-content-between">
-               <div>
-                 <app-stop [stop]="stop"></app-stop>
-                 @if (stop.place) {
-                   <small class="text-muted d-block ms-1"><i class="bi bi-geo-alt"></i> {{ stop.place }}</small>
-                 }
-               </div>
-               <i class="bi bi-chevron-right text-muted"></i>
+        <h6 class="text-uppercase text-muted small fw-bold mb-2">
+          {{ foundStops.length }} result{{ foundStops.length === 1 ? '' : 's' }}
+          @if (loading) { <span class="spinner-border spinner-border-sm text-primary ms-1 align-middle"></span> }
+        </h6>
+        <div class="results-list">
+          @for (stop of visibleStops; track stop.id; let i = $index) {
+            @let ti = typeInfo(stop.stopType);
+            <a [routerLink]="['/stops', stop.id, stop.stopType]"
+               class="result-item"
+               [class.active]="i === selectedIndex"
+               (mouseenter)="selectedIndex = i">
+              <span class="type-badge" [ngClass]="ti.cssClass">
+                @if (ti.icon.startsWith('bi-')) {
+                  <i [class]="ti.icon"></i>
+                } @else {
+                  {{ ti.icon }}
+                }
+                {{ ti.label }}
+              </span>
+              <span class="result-text">
+                <span class="result-name">
+                  @for (part of highlightParts(stop.name); track $index) {
+                    @if (part.match) { <mark>{{ part.text }}</mark> } @else { {{ part.text }} }
+                  }
+                </span>
+                @if (stop.place) {
+                  <small class="result-place"><i class="bi bi-geo-alt"></i> {{ stop.place }}</small>
+                }
+              </span>
+              <i class="bi bi-chevron-right result-chevron"></i>
             </a>
           }
         </div>
-      } @else if (foundStops !== undefined && !loading) {
-        <div class="alert alert-light text-center mt-3">
-          No stops found. Try a different name.
+        @if (foundStops.length > initialVisibleCount) {
+          <button type="button" class="btn btn-link btn-sm w-100 mt-1 show-all-btn" (click)="showAll = !showAll">
+            {{ showAll ? 'Show less' : 'Show all ' + foundStops.length + ' results' }}
+          </button>
+        }
+      } @else if (!loading && hasSearched && searchText) {
+        <div class="empty-state">
+          <i class="bi bi-search"></i>
+          <p class="mb-0">No stops found for &ldquo;{{ searchText }}&rdquo;.<br>Try a different name.</p>
+        </div>
+      } @else if (!loading && !hasSearched) {
+        <div class="empty-state">
+          <i class="bi bi-signpost-split"></i>
+          <p class="mb-0">Start typing to search the network&hellip;</p>
         </div>
       }
-      
+
       <div class="mt-4 text-center">
         <small><a routerLink="/feeds" class="text-muted text-decoration-none">View Data Sources</a></small> <br>
       </div>
