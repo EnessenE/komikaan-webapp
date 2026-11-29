@@ -193,7 +193,8 @@ export class MainComponent implements OnInit, OnDestroy {
 
     // 1. Add Stops
     stops.forEach((stop) => {
-      stop.adjustedCoordinates.forEach((coord) => {
+      (stop.adjustedCoordinates ?? []).forEach((coord) => {
+        if (coord.latitude == null || coord.longitude == null) return;
         const stopCircle = circle([coord.latitude, coord.longitude], {
           radius: 80,
           color: '#3b82f6', // Modern blue
