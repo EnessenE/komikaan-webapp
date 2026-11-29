@@ -14,6 +14,7 @@ import { GTFSRouteTimetableRow } from '../models/gtfsroute-timetable-row';
 import { VehiclePosition } from '../models/vehicle-position';
 import { NearbyData } from '../models/nearby-data';
 import { Alert } from '../models/gtfsalert';
+import { AlertDetails } from '../models/alert-details';
 import { GTFSAgency } from '../models/gtfsagency';
 import { CoverageData } from '../models/coverage-data';
 import { TopDelayedStop } from '../models/top-delayed-stop';
@@ -76,6 +77,12 @@ export class ApiService {
     // Add this new method for alerts
     GetFeedAlerts(feed: string): Observable<Array<Alert>> {
         return this.http.get<Array<Alert>>(environment.apiServer + '/v1/feeds/' + encodeURIComponent(feed) + '/alerts');
+    }
+
+    GetAlertDetails(feed: string, alertId: string): Observable<AlertDetails> {
+        return this.http.get<AlertDetails>(
+            environment.apiServer + '/v1/feeds/' + encodeURIComponent(feed) + '/alerts/' + encodeURIComponent(alertId),
+        );
     }
 
     GetFeedAlertsWithPagination(feed: string, limit?: number, offset?: number): Observable<Array<Alert>> {

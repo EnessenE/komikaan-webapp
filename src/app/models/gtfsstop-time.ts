@@ -9,7 +9,7 @@ export interface GTFSStopTime {
 
     stopHeadsign: string;
     headsign: string;
-    shortName: string;
+    shortname: string;
     routeShortName: string;
     routeLongName: string;
     dataOrigin: string;

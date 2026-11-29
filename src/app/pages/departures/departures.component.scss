@@ -74,50 +74,79 @@ $hover-bg: #f1f5f9;
 // Departure Board
 .departure-board { border: 1px solid $border-color; }
 
+// Fixed-column board layout: every row aligns on time / route / number / platform,
+// so the eye can scan a single vertical line of numbers.
 .departure-row {
+    display: grid;
+    grid-template-columns: 78px 96px 58px minmax(0, 1fr) 44px 20px;
+    align-items: center;
+    column-gap: 10px;
+    padding: 0.7rem 1rem;
     transition: background-color 0.2s;
     cursor: pointer;
     background-color: white;
-    flex-wrap: nowrap !important; // Enforce single line
 
     &:hover { background-color: $hover-bg; }
-    
-    &.canceled-row { 
-        background-color: #fff5f5; 
+
+    &.canceled-row {
+        background-color: #fef2f2;
+        border-left: 3px solid #fca5a5;
+        padding-left: calc(1rem - 3px);
         .destination-text { text-decoration: line-through; opacity: 0.7; }
     }
 }
 
 // Columns
-.col-time { 
-    min-width: 50px; 
-    font-family: 'Roboto Mono', monospace; 
-    font-weight: 700; 
-    font-size: 1.1rem;
-    line-height: 1.1;
-    white-space: nowrap;
-}
-
-.col-badge {
-    position: relative;
+.col-time {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 45px;
-    
-    .route-pill {
-        display: inline-block; 
-        padding: 4px 8px; 
-        border-radius: 6px; 
-        font-weight: 800; 
-        font-size: 0.95rem;
-        min-width: 40px; 
-        text-align: center;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    flex-direction: column;
+    align-items: flex-start;
+    white-space: nowrap;
+
+    .time-main {
+        font-family: 'Roboto Mono', monospace;
+        font-weight: 700;
+        font-size: 1.1rem;
+        line-height: 1.1;
     }
+
+    .canceled-time {
+        text-decoration: line-through;
+        color: #6b7280;
+        font-size: 0.95rem;
+    }
+
+    .status-line { font-size: 0.62rem; margin-top: 2px; }
 }
 
-.col-platform { min-width: 30px; }
+.col-route .route-pill {
+    display: block;
+    width: 100%;
+    padding: 4px 4px;
+    border-radius: 6px;
+    font-weight: 800;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+
+.col-nr {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.72rem;
+    color: #64748b;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.col-dest { min-width: 0; }
+.col-platform { text-align: end; }
+.col-action { color: #94a3b8; }
 
 .pulse-dot {
     display: inline-block; 
@@ -142,22 +171,18 @@ $hover-bg: #f1f5f9;
 
 // Mobile Breakpoints
 @media (max-width: 576px) {
-    .departure-row { padding: 0.75rem 0.5rem !important; }
-    .col-time { min-width: 45px; font-size: 0.95rem; margin-right: 0.5rem !important; }
-    .col-badge {
-        min-width: 40px; margin-right: 0.75rem !important;
-        .route-pill { font-size: 0.85rem; padding: 2px 6px; min-width: 35px; }
+    .departure-row {
+        grid-template-columns: 58px 72px minmax(0, 1fr) 36px;
+        column-gap: 8px;
+        padding: 0.7rem 0.6rem;
     }
-    .col-destination {
+    .col-time .time-main { font-size: 0.95rem; }
+    .col-route .route-pill { font-size: 0.7rem; }
+    .col-nr, .col-action { display: none; }
+    .col-dest {
         .destination-text { font-size: 0.95rem; }
-        .operator-text { font-size: 0.75rem; }
-        // Adjust badge size on mobile
-        .badge {
-            font-size: 0.65rem;
-            padding: 3px 6px;
-        }
+        .destination-subline { font-size: 0.7rem; }
     }
-    .col-action { display: none; }
     .related-stop-card { width: 100%; }
 }
 
@@ -229,19 +254,15 @@ $hover-bg: #f1f5f9;
 .live-indicator {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 0.7rem;
+    gap: 4px;
+    font-size: 0.62rem;
     font-weight: 600;
-    color: #10b981;
-    background-color: rgba(16, 185, 129, 0.1);
-    margin-top: 4px;
-    padding: 2px 8px;
-    border-radius: 9999px;
+    color: #059669;
     line-height: 1;
 }
 
 // Destination Column Refinements
-.col-destination {
+.col-dest {
     min-width: 0; // Allows truncation
     .destination-text { font-size: 1.05rem; }
 
@@ -278,7 +299,7 @@ $hover-bg: #f1f5f9;
 
 // Mobile Breakpoint Adjustments (Unchanged, but still relevant)
 @media (max-width: 576px) {
-    .col-destination {
+    .col-dest {
         .destination-text { font-size: 0.95rem; }
         .destination-subline { 
             font-size: 0.7rem; // Make subline slightly smaller on mobile

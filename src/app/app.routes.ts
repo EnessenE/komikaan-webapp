@@ -8,11 +8,14 @@ import { FeedDetailsComponent } from './pages/feed-details/feed-details.componen
 import { AgenciesComponent } from './pages/agencies/agencies.component';
 import { CoverageComponent } from './pages/coverage/coverage.component';
 import { FeedAlertsComponent } from './app/pages/feed-alerts/feed-alerts.component';
+import { AlertDetailComponent } from './pages/alert-detail/alert-detail.component';
 import { RouteDetailsComponent } from './pages/route-details/route-details.component';
 import { RouteTimetableComponent } from './pages/route-timetable/route-timetable.component';
 import { MapComponent } from './pages/map/map.component';
 import { TrainStationsComponent } from './pages/train-stations/train-stations.component';
 import { DelaysComponent } from './pages/delays/delays.component';
+import { DelaysAlertsComponent } from './pages/delays/delays-alerts.component';
+import { DelaysStationsComponent } from './pages/delays/delays-stations.component';
 import { MorealphaComponent } from './app/pages/morealpha/morealpha.component';
 
 export const routes: Routes = [
@@ -45,6 +48,10 @@ export const routes: Routes = [
         component: AgenciesComponent,
     },
     {
+        path: 'alerts/:feedId/:alertId',
+        component: AlertDetailComponent,
+    },
+    {
         path: 'alerts/:id',
         component: FeedAlertsComponent,
     },
@@ -67,6 +74,14 @@ export const routes: Routes = [
     {
         path: 'delays',
         component: DelaysComponent,
+    },
+    {
+        path: 'delays/alerts',
+        component: DelaysAlertsComponent,
+    },
+    {
+        path: 'delays/stations',
+        component: DelaysStationsComponent,
     },
     {
         path: 'morealpha',

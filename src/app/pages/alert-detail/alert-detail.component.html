@@ -1,0 +1,175 @@
+<div class="container-fluid app-container p-0">
+    @if (loading) {
+        <div class="d-flex flex-column align-items-center justify-content-center min-vh-50 mt-5">
+            <app-loading></app-loading>
+            <p class="text-muted mt-3">Loading alert...</p>
+        </div>
+    }
+
+    @if (error) {
+        <div class="container-xl py-4">
+            <app-error [httpErrorResponse]="error"></app-error>
+        </div>
+    }
+
+    @if (notFound) {
+        <div class="container-xl py-5">
+            <div class="alert alert-warning">
+                <strong>Alert not found.</strong> No alert '{{ alertId }}' for feed '{{ feedId }}' (it may have expired).
+                <div class="mt-2"><a routerLink="/delays/alerts" [queryParams]="{ feed: feedId }">← Back to alerts for this feed</a></div>
+            </div>
+        </div>
+    }
+
+    @if (!loading && !error && !notFound && details?.alert) {
+        <header class="bg-white shadow-sm border-bottom">
+            <div class="container-xl py-4">
+                <div class="small mb-2">
+                    <a routerLink="/delays/alerts" [queryParams]="{ feed: feedId }">← Alerts</a>
+                    <span class="text-muted"> · </span>
+                    <a [routerLink]="['/alerts', feedId]">{{ feedId }}</a>
+                </div>
+                <h1 class="h4 fw-bold mb-2">{{ details.alert.headerText || '(no header)' }}</h1>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="tag-label" [ngClass]="severityClass(details.alert.severityLevel)">{{ severityLabel(details.alert.severityLevel) }}</span>
+                    <span class="tag-label" [ngClass]="effectClass(details.alert.effect)">{{ effectLabel(details.alert.effect) }}</span>
+                    @if (details.alert.cause) {
+                        <span class="tag-label tag-muted">Cause: {{ details.alert.cause }}</span>
+                    }
+                    <span class="tag-label tag-muted">Feed: <a [routerLink]="['/alerts', feedId]" class="fw-semibold">{{ feedId }}</a></span>
+                    @if (details.alert.url) {
+                        <a [href]="details.alert.url" target="_blank" rel="noopener" class="small">source ↗</a>
+                    }
+                </div>
+            </div>
+        </header>
+
+        <div class="container-xl py-4">
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    @if (details.alert.descriptionText) {
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-body">
+                                <h2 class="h6 fw-bold text-muted text-uppercase mb-2">Description</h2>
+                                <p class="alert-desc mb-0" [innerHTML]="details.alert.descriptionText"></p>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-body">
+                            <h2 class="h6 fw-bold text-muted text-uppercase mb-2">Active periods</h2>
+                            @if (details.periods.length === 0) {
+                                <p class="text-muted mb-0">No active periods recorded.</p>
+                            } @else {
+                                <ul class="list-unstyled mb-0">
+                                    @for (p of details.periods; track $index) {
+                                        <li class="d-flex flex-wrap gap-2 py-1">
+                                            <span class="fw-semibold">{{ formatAlertTime(p.startTime) }}</span>
+                                            <span class="text-muted">→</span>
+                                            <span class="fw-semibold">{{ formatAlertTime(p.endTime) }}</span>
+                                            <span class="tag-label tag-muted">{{ relativeHint(p.endTime) }}</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            <div class="small text-muted mt-2">
+                                First seen {{ formatAlertTime(details.alert.created) }} · last updated {{ formatAlertTime(details.alert.lastUpdated) }} ({{ relativeHint(details.alert.lastUpdated) }})
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mini map -->
+                    @if (details.mapShapes.length > 0 || stops.length > 0) {
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-body">
+                                <h2 class="h6 fw-bold text-muted text-uppercase mb-2">Affected area</h2>
+                                <div class="alert-map"
+                                    leaflet
+                                    [leafletOptions]="mapOptions"
+                                    [leafletLayers]="mapLayers"
+                                    (leafletMapReady)="onMapReady($event)">
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <!-- History / log book -->
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body">
+                            <h2 class="h6 fw-bold text-muted text-uppercase mb-2">Change history</h2>
+                            @if (details.history.length === 0) {
+                                <p class="text-muted mb-0">No changes recorded yet — this alert has not been modified since tracking started.</p>
+                            } @else {
+                                <ul class="history-list list-unstyled mb-0">
+                                    @for (h of details.history; track h.internalId) {
+                                        <li class="history-item">
+                                            <div class="d-flex justify-content-between gap-2">
+                                                <span class="fw-semibold">{{ historyLabel(h) }}</span>
+                                                <span class="small text-muted flex-shrink-0" title="{{ h.changedAt }}">{{ relativeHint(h.changedAt) }} · {{ formatAlertTime(h.changedAt) }}</span>
+                                            </div>
+                                            @if (historyValue(h)) {
+                                                <div class="history-value small">{{ historyValue(h) }}</div>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    @if (routes.length > 0) {
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-body">
+                                <h2 class="h6 fw-bold text-muted text-uppercase mb-2">Affected routes ({{ routes.length }})</h2>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @for (r of routes; track r.routeId) {
+                                        <a [routerLink]="['/routes', feedId, r.routeId]" class="route-chip text-decoration-none"
+                                           [style.background]="r.routeColor ? '#' + r.routeColor : '#6c757d'"
+                                           [style.color]="r.routeTextColor ? '#' + r.routeTextColor : '#fff'">
+                                            {{ r.routeShortName || r.routeId }}
+                                        </a>
+                                        <span class="small align-self-center text-muted">{{ r.routeLongName }}</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (stops.length > 0) {
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-body">
+                                <h2 class="h6 fw-bold text-muted text-uppercase mb-2">Affected stops ({{ stops.length }})</h2>
+                                <div class="d-flex flex-column" style="max-height: 320px; overflow-y: auto;">
+                                    @for (s of stops; track s.stopId) {
+                                        <a [routerLink]="['/stops/exact', feedId, s.stopId]" class="stop-link text-decoration-none py-1">
+                                            {{ s.stopName || s.stopId }}
+                                            @if (s.stopType != null) {
+                                                <span class="tag-label tag-muted ms-1">{{ getStopTypeName(s.stopType) }}</span>
+                                            }
+                                        </a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (agencies.length > 0) {
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body">
+                                <h2 class="h6 fw-bold text-muted text-uppercase mb-2">Agencies</h2>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @for (a of agencies; track a.agencyId) {
+                                        <span class="tag-label tag-muted">{{ a.agencyName || a.agencyId }}</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>

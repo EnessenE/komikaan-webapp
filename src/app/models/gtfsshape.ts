@@ -4,4 +4,8 @@ export interface GTFSShape {
     longitude: number;
     latitude: number;
     sequence?: number;
+    routeShortName?: string;
+    routeColor?: string;
+    routeTextColor?: string;
+    routeType?: number;
 }

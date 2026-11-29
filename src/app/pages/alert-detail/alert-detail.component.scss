@@ -1,0 +1,54 @@
+.min-vh-50 {
+    min-height: 50vh;
+}
+
+.alert-desc {
+    white-space: pre-line;
+    line-height: 1.55;
+}
+
+.alert-map {
+    height: 380px;
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+
+.route-chip {
+    display: inline-block;
+    min-width: 2.2em;
+    text-align: center;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.stop-link {
+    color: #0d6efd;
+    border-bottom: 1px solid #f1f5f9;
+
+    &:hover {
+        background: #f8fafc;
+    }
+}
+
+.history-list {
+    .history-item {
+        padding: 0.5rem 0;
+        border-bottom: 1px solid #f1f5f9;
+
+        &:last-child {
+            border-bottom: 0;
+        }
+    }
+
+    .history-value {
+        color: #475569;
+        background: #f8fafc;
+        border-radius: 4px;
+        padding: 2px 6px;
+        margin-top: 2px;
+        word-break: break-word;
+        white-space: pre-wrap;
+    }
+}
