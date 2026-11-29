@@ -14,6 +14,7 @@ import { gtfsTypeLabel } from '../../utils/gtfs-type.utils';
 import { DelaysNavComponent } from './delays-nav.component';
 import {
     AlertWithFeed,
+    aggregateStopsByStation,
     alertStatus,
     delayClass,
     effectClass,
@@ -59,7 +60,7 @@ export class DelaysComponent implements OnInit, OnDestroy {
         }).subscribe({
             next: ({ realtime, feeds, topStops }) => {
                 this.realtimeFeedNames = realtime ?? [];
-                this.topStops = topStops ?? [];
+                this.topStops = aggregateStopsByStation(topStops ?? []);
                 const feedList = (feeds ?? []).filter((f) => (realtime ?? []).includes(f));
                 const alertsSub = forkJoin(
                     feedList.map((feed) =>

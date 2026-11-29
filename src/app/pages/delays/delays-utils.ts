@@ -1,8 +1,51 @@
 import { Alert } from '../../models/gtfsalert';
+import { TopDelayedStop } from '../../models/top-delayed-stop';
 
 export interface AlertWithFeed extends Alert {
     feedId: string;
     feedName: string;
+}
+
+/**
+ * The API returns one row per stop (platform/direction). Stations usually have
+ * several stops, so aggregate to one row per primary station: counts are summed,
+ * the average delay is delay-weighted, and the most active stop provides the
+ * display name/type and the board link.
+ */
+export function aggregateStopsByStation(stops: TopDelayedStop[]): TopDelayedStop[] {
+    interface Group {
+        rep: TopDelayedStop;
+        delayCount: number;
+        cancellationCount: number;
+        maxDelay: number | null;
+        minDelay: number | null;
+        weightedDelay: number;
+    }
+    const byStation = new Map<string, Group>();
+    for (const s of stops) {
+        const key = s.primaryStopId || s.stopId;
+        let g = byStation.get(key);
+        if (!g) {
+            g = { rep: s, delayCount: 0, cancellationCount: 0, maxDelay: null, minDelay: null, weightedDelay: 0 };
+            byStation.set(key, g);
+        }
+        if (s.delayCount + s.cancellationCount > g.rep.delayCount + g.rep.cancellationCount) {
+            g.rep = s;
+        }
+        g.delayCount += s.delayCount;
+        g.cancellationCount += s.cancellationCount;
+        if (s.maxDelay != null) g.maxDelay = g.maxDelay == null ? s.maxDelay : Math.max(g.maxDelay, s.maxDelay);
+        if (s.minDelay != null) g.minDelay = g.minDelay == null ? s.minDelay : Math.min(g.minDelay, s.minDelay);
+        g.weightedDelay += (s.averageDelay ?? 0) * s.delayCount;
+    }
+    return [...byStation.values()].map((g) => ({
+        ...g.rep,
+        delayCount: g.delayCount,
+        cancellationCount: g.cancellationCount,
+        maxDelay: g.maxDelay,
+        minDelay: g.minDelay,
+        averageDelay: g.delayCount > 0 ? Math.round(g.weightedDelay / g.delayCount) : null,
+    }));
 }
 
 export type AlertStatus = 'active' | 'upcoming' | 'past';
@@ -58,6 +101,10 @@ export function effectClass(effect: string | undefined | null): string {
     }
 }
 
+export function alertStatusLabel(status: AlertStatus): string {
+    return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 export function alertStatus(alert: Alert, now = new Date()): AlertStatus {
     const start = new Date(alert.startTime);
     const end = new Date(alert.endTime);
@@ -91,11 +138,13 @@ export function relativeHint(value: string | Date | undefined | null): string {
     if (diffMin === 0) return 'now';
     if (diffMin > 0) {
         if (diffMin < 60) return `in ${diffMin} min`;
-        return `in ${Math.round(diffMin / 60)} h`;
+        if (diffMin < 2880) return `in ${Math.round(diffMin / 60)} h`;
+        return `in ${Math.round(diffMin / 1440)} d`;
     }
     const ago = -diffMin;
     if (ago < 60) return `${ago} min ago`;
-    return `${Math.round(ago / 60)} h ago`;
+    if (ago < 2880) return `${Math.round(ago / 60)} h ago`;
+    return `${Math.round(ago / 1440)} d ago`;
 }
 
 export function formatDelaySeconds(seconds: number | null | undefined): string {

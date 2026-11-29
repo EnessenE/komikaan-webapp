@@ -14,6 +14,7 @@ import { DelaysNavComponent } from './delays-nav.component';
 import {
     AlertWithFeed,
     alertStatus,
+    alertStatusLabel,
     AlertStatus,
     effectClass,
     effectLabel,
@@ -189,6 +190,43 @@ export class DelaysAlertsComponent implements OnInit, OnDestroy {
         this.updateUrl();
     }
 
+    clearSearch(): void {
+        this.search = '';
+        this.page = 0;
+        this.updateUrl();
+    }
+
+    clearFeed(): void {
+        this.selectedFeed = 'all';
+        this.page = 0;
+        this.updateUrl();
+        this.load();
+    }
+
+    clearStatus(): void {
+        this.status = 'all';
+        this.page = 0;
+        this.updateUrl();
+    }
+
+    clearSeverity(): void {
+        this.severityFilter = undefined;
+        this.page = 0;
+        this.updateUrl();
+    }
+
+    clearEffect(): void {
+        this.effectFilter = undefined;
+        this.page = 0;
+        this.updateUrl();
+    }
+
+    clearSort(): void {
+        this.sortBy = 'severity';
+        this.page = 0;
+        this.updateUrl();
+    }
+
     get hasActiveFilters(): boolean {
         return this.selectedFeed !== 'all' || this.status !== 'all' || !!this.severityFilter || !!this.effectFilter || !!this.search.trim() || this.sortBy !== 'severity';
     }
@@ -217,5 +255,6 @@ export class DelaysAlertsComponent implements OnInit, OnDestroy {
     formatAlertTime = formatAlertTime;
     relativeHint = relativeHint;
     alertStatusOf = alertStatus;
+    alertStatusLabel = alertStatusLabel;
     pageSize = PAGE_SIZE;
 }

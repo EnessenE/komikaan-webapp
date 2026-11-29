@@ -13,7 +13,7 @@
         }
 
         <!-- Controls -->
-        <div class="card border-0 shadow-sm mb-3">
+        <div class="card border-0 shadow-sm mb-3 filter-card">
             <div class="card-body p-3">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3">
@@ -60,16 +60,24 @@
                         </select>
                     </div>
                     <div class="col-md-1">
-                        @if (hasActiveFilters) {
-                            <button class="btn btn-sm btn-outline-secondary w-100" (click)="clearFilters()">Clear</button>
-                        }
+                        <button class="btn btn-sm btn-outline-secondary w-100" (click)="clearFilters()" [disabled]="!hasActiveFilters" title="Clear all filters">
+                            <i class="bi bi-x-lg"></i> Clear
+                        </button>
                     </div>
                 </div>
                 <div class="row g-2 mt-1">
                     <div class="col-md-6">
-                        <input type="search" class="form-control form-control-sm" placeholder="Search text, feed..." [(ngModel)]="search" (ngModelChange)="onSearchChange()" />
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="search" class="form-control" placeholder="Search text, feed..." [(ngModel)]="search" (ngModelChange)="onSearchChange()" />
+                            @if (search) {
+                                <button class="btn btn-outline-secondary" type="button" (click)="clearSearch()" title="Clear search">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            }
+                        </div>
                     </div>
-                    <div class="col-md-6 d-flex align-items-center">
+                    <div class="col-md-6 d-flex align-items-center justify-content-md-end">
                         @if (loading) {
                             <span class="spinner-border spinner-border-sm me-2"></span>
                         }
@@ -78,6 +86,30 @@
                         </span>
                     </div>
                 </div>
+                @if (hasActiveFilters) {
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top">
+                        <span class="small text-muted fw-bold">Active filters:</span>
+                        @if (selectedFeed !== 'all') {
+                            <button class="filter-chip" (click)="clearFeed()">Feed: {{ selectedFeed }} <i class="bi bi-x-lg"></i></button>
+                        }
+                        @if (status !== 'all') {
+                            <button class="filter-chip" (click)="clearStatus()">Status: {{ alertStatusLabel(status) }} <i class="bi bi-x-lg"></i></button>
+                        }
+                        @if (severityFilter) {
+                            <button class="filter-chip" (click)="clearSeverity()">Severity: {{ severityLabel(severityFilter) }} <i class="bi bi-x-lg"></i></button>
+                        }
+                        @if (effectFilter) {
+                            <button class="filter-chip" (click)="clearEffect()">Effect: {{ effectLabel(effectFilter) }} <i class="bi bi-x-lg"></i></button>
+                        }
+                        @if (search.trim()) {
+                            <button class="filter-chip" (click)="clearSearch()">Search: “{{ search.trim() }}” <i class="bi bi-x-lg"></i></button>
+                        }
+                        @if (sortBy !== 'severity') {
+                            <button class="filter-chip" (click)="clearSort()">Sort: {{ sortBy === 'recent' ? 'Most recent' : 'Severity' }} <i class="bi bi-x-lg"></i></button>
+                        }
+                        <button class="btn btn-link btn-sm p-0 ms-auto" (click)="clearFilters()">Clear all</button>
+                    </div>
+                }
             </div>
         </div>
 
@@ -101,7 +133,7 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mt-1 small">
                             <span class="tag-label" [ngClass]="effectClass(alert.effect)">{{ effectLabel(alert.effect) }}</span>
                             <span class="tag-label" [ngClass]="alertStatusOf(alert) === 'active' ? 'tag-danger' : (alertStatusOf(alert) === 'upcoming' ? 'tag-warning' : 'tag-muted')">
-                                {{ alertStatusOf(alert) }}
+                                {{ alertStatusLabel(alertStatusOf(alert)) }}
                             </span>
                             <a [routerLink]="['/alerts', alert.feedId]" class="text-decoration-none fw-semibold">{{ alert.feedName }}</a>
                             <span class="text-muted">since {{ formatAlertTime(alert.startTime) }} ({{ relativeHint(alert.startTime) }})</span>
@@ -113,9 +145,7 @@
                             }
                         </div>
                         @if (alert.descriptionText) {
-                            <p class="alert-desc small text-muted mt-2 mb-0" [class.clamped]="expandedId !== alert.feedId + '-' + alert.id" (click)="toggleExpand(alert)">
-                                [innerHTML]="alert.descriptionText"
-                            </p>
+                            <p class="alert-desc small text-muted mt-2 mb-0" [class.clamped]="expandedId !== alert.feedId + '-' + alert.id" [innerHTML]="alert.descriptionText" (click)="toggleExpand(alert)"></p>
                         }
                     </div>
                 }

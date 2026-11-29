@@ -15,7 +15,7 @@
             <app-error [httpErrorResponse]="error"></app-error>
         }
 
-        <div class="card border-0 shadow-sm mb-3">
+        <div class="card border-0 shadow-sm mb-3 filter-card">
             <div class="card-body p-3">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3">
@@ -29,9 +29,17 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label small fw-bold mb-1">Search station</label>
-                        <input type="search" class="form-control form-control-sm" placeholder="Station name..." [(ngModel)]="search" (ngModelChange)="onSearchChange()" />
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="search" class="form-control" placeholder="Station name..." [(ngModel)]="search" (ngModelChange)="onSearchChange()" />
+                            @if (search) {
+                                <button class="btn btn-outline-secondary" type="button" (click)="clearSearch()" title="Clear search">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            }
+                        </div>
                     </div>
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <label class="form-label small fw-bold mb-1">Sort by</label>
                         <div class="btn-group btn-group-sm w-100" role="group">
                             <button class="btn" [class.btn-primary]="sortBy === 'avgDelay'" [class.btn-outline-secondary]="sortBy !== 'avgDelay'" (click)="setSort('avgDelay')">Avg delay</button>
@@ -41,7 +49,27 @@
                             <button class="btn" [class.btn-primary]="sortBy === 'name'" [class.btn-outline-secondary]="sortBy !== 'name'" (click)="setSort('name')">Name</button>
                         </div>
                     </div>
+                    <div class="col-md-1">
+                        <button class="btn btn-sm btn-outline-secondary w-100" (click)="clearFilters()" [disabled]="!hasActiveFilters" title="Clear all filters">
+                            <i class="bi bi-x-lg"></i> Clear
+                        </button>
+                    </div>
                 </div>
+                @if (hasActiveFilters) {
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top">
+                        <span class="small text-muted fw-bold">Active filters:</span>
+                        @if (selectedFeed !== 'all') {
+                            <button class="filter-chip" (click)="clearFeed()">Feed: {{ selectedFeed }} <i class="bi bi-x-lg"></i></button>
+                        }
+                        @if (search.trim()) {
+                            <button class="filter-chip" (click)="clearSearch()">Search: “{{ search.trim() }}” <i class="bi bi-x-lg"></i></button>
+                        }
+                        @if (sortBy !== 'avgDelay') {
+                            <button class="filter-chip" (click)="clearSort()">Sort: {{ sortBy }} <i class="bi bi-x-lg"></i></button>
+                        }
+                        <button class="btn btn-link btn-sm p-0 ms-auto" (click)="clearFilters()">Clear all</button>
+                    </div>
+                }
             </div>
         </div>
 
@@ -56,9 +84,9 @@
                 <span class="small text-muted">{{ filteredStops.length }} stations</span>
                 <a routerLink="/train-stations" class="small">See them on the health map →</a>
             </div>
-            <div class="table-responsive border rounded bg-white">
-                <table class="table table-hover align-middle mb-0">
-                    <thead class="table-light">
+            <div class="table-responsive border rounded bg-white station-table-wrap">
+                <table class="table table-hover align-middle table-sm mb-0">
+                    <thead class="table-light sticky-top">
                         <tr>
                             <th>Station</th>
                             <th>Type</th>
@@ -70,7 +98,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @for (stop of filteredStops; track stop.primaryStopId + '-' + stop.stopId) {
+                        @for (stop of filteredStops; track stop.primaryStopId) {
                             <tr>
                                 <td>
                                     <a [routerLink]="stopLink(stop)" class="fw-semibold text-decoration-none">

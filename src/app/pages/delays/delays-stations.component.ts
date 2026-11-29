@@ -12,7 +12,7 @@ import { LoadingComponent } from '../../comps/loading/loading.component';
 import { ErrorComponent } from '../../comps/error/error.component';
 import { gtfsTypeLabel } from '../../utils/gtfs-type.utils';
 import { DelaysNavComponent } from './delays-nav.component';
-import { delayClass, formatDelaySeconds } from './delays-utils';
+import { aggregateStopsByStation, delayClass, formatDelaySeconds } from './delays-utils';
 
 type StopSortBy = 'avgDelay' | 'maxDelay' | 'cancellations' | 'delayed' | 'name';
 
@@ -69,7 +69,7 @@ export class DelaysStationsComponent implements OnInit, OnDestroy {
                 }
                 const stopsSub = this.apiService.GetTopDelayedStops(100, this.selectedFeed === 'all' ? undefined : this.selectedFeed).subscribe({
                     next: (stops) => {
-                        this.stops = stops ?? [];
+                        this.stops = aggregateStopsByStation(stops ?? []);
                         this.loading = false;
                     },
                     error: (err) => {
@@ -123,6 +123,34 @@ export class DelaysStationsComponent implements OnInit, OnDestroy {
     setSort(sort: StopSortBy): void {
         this.sortBy = sort;
         this.updateUrl();
+    }
+
+    clearSearch(): void {
+        this.search = '';
+        this.updateUrl();
+    }
+
+    clearFeed(): void {
+        this.selectedFeed = 'all';
+        this.updateUrl();
+        this.load();
+    }
+
+    clearSort(): void {
+        this.sortBy = 'avgDelay';
+        this.updateUrl();
+    }
+
+    clearFilters(): void {
+        this.selectedFeed = 'all';
+        this.search = '';
+        this.sortBy = 'avgDelay';
+        this.updateUrl();
+        this.load();
+    }
+
+    get hasActiveFilters(): boolean {
+        return this.selectedFeed !== 'all' || !!this.search.trim() || this.sortBy !== 'avgDelay';
     }
 
     private updateUrl(): void {

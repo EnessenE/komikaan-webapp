@@ -112,7 +112,7 @@
                         <div class="alert alert-success mb-0">No delayed stations in the recent update window.</div>
                     } @else {
                         <div class="list-group list-group-flush border rounded">
-                            @for (stop of worstDelayedStops; track stop.primaryStopId + '-' + stop.stopId) {
+                            @for (stop of worstDelayedStops; track stop.primaryStopId) {
                                 <a [routerLink]="stopLink(stop)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                                     <span>
                                         <span class="fw-semibold text-dark">{{ stop.stopName }}</span>
@@ -135,7 +135,7 @@
                             <a routerLink="/delays/stations" [queryParams]="{ sort: 'cancellations' }" class="small">Sorted by cancellations →</a>
                         </div>
                         <div class="list-group list-group-flush border rounded">
-                            @for (stop of mostCanceledStops.slice(0, 5); track stop.primaryStopId + '-' + stop.stopId) {
+                            @for (stop of mostCanceledStops.slice(0, 5); track stop.primaryStopId) {
                                 <a [routerLink]="stopLink(stop)" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                                     <span>
                                         <span class="fw-semibold text-dark">{{ stop.stopName }}</span>

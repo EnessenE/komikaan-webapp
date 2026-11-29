@@ -83,3 +83,57 @@
 .min-vh-50 {
     min-height: 50vh;
 }
+
+.filter-card {
+    background: #f8fafc;
+    border-radius: 0.75rem;
+}
+
+/* Removable active-filter chips */
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: #fff;
+    border: 1px solid #c7d2fe;
+    color: #3730a3;
+    border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+
+    i {
+        font-size: 0.7rem;
+    }
+
+    &:hover {
+        background: #eef2ff;
+        border-color: #818cf8;
+    }
+}
+
+/* Stations table: keep the header visible while scrolling long lists */
+.station-table-wrap {
+    max-height: 70vh;
+    overflow-y: auto;
+
+    thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #f8fafc;
+    }
+}
+
+/* Subtle hover on alert cards */
+.alert-card {
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+
+    &:hover {
+        border-color: #cbd5e1 !important;
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
+    }
+}
