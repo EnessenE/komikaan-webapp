@@ -306,3 +306,11 @@ $hover-bg: #f1f5f9;
         }
     }
 }
+.alert-title-link {
+    transition: color 0.12s ease;
+
+    &:hover {
+        color: var(--bs-primary) !important;
+        text-decoration: underline !important;
+    }
+}

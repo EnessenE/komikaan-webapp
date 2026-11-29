@@ -149,7 +149,9 @@
                             <tbody>
                                 @for (alert of alerts; track alert.id) {
                                     <tr>
-                                        <td [title]="alert.descriptionText">{{ alert.headerText }}</td>
+                                        <td [title]="alert.descriptionText">
+                                            <a [routerLink]="['/alerts', alert.dataOrigin, alert.id]">{{ alert.headerText }}</a>
+                                        </td>
                                         <td>{{ alert.cause }}</td>
                                         <td>{{ alert.effect }}</td>
                                         <td>{{ alert.severityLevel }}</td>
