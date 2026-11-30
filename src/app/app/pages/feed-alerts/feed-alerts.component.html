@@ -30,7 +30,7 @@
   <div *ngIf="!error && !loading && alerts.length > 0" class="alerts-list">
     <div *ngFor="let alert of alerts" class="alert-card">
       <div class="alert-header">
-        <h3>{{ alert.headerText || 'No header' }}</h3>
+        <h3><a [routerLink]="['/alerts', dataOrigin, alert.id]" class="text-decoration-none text-dark">{{ alert.headerText || 'No header' }}</a></h3>
         <span class="severity" [ngClass]="'severity-' + (alert.severityLevel || 'unknown')">
           {{ alert.severityLevel || 'Unknown' }}
         </span>

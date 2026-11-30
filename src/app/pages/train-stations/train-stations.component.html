@@ -9,7 +9,13 @@
         <header class="bg-white shadow-sm border-bottom">
             <div class="container-xl py-4">
                 <h1 class="display-6 fw-bold mb-3">Train Stations</h1>
-                <p class="text-muted mb-3">View all railway stations and their on-time performance. Colors indicate performance: <span class="badge bg-success">Good (80%+)</span> <span class="badge bg-warning text-dark">Warning (60-80%)</span> <span class="badge bg-danger">Poor (&lt;60%)</span></p>
+                <p class="text-muted mb-3">View all railway stations and their on-time performance. Colors indicate performance:
+                    <span class="badge" style="background-color:#16a34a;color:#fff">Great (90%+)</span>
+                    <span class="badge" style="background-color:#65a30d;color:#fff">Good (80-90%)</span>
+                    <span class="badge" style="background-color:#f59e0b;color:#fff">Warning (60-80%)</span>
+                    <span class="badge" style="background-color:#dc2626;color:#fff">Poor (&lt;60%)</span>
+                    <span class="badge" style="background-color:#9ca3af;color:#fff">No live data</span>
+                </p>
                 <div class="small text-muted d-flex flex-wrap gap-3 align-items-center">
                     <span>Map data is loaded for your current viewport only.</span>
                     <span>Visible stations: <strong>{{ stationsList.length }}</strong></span>

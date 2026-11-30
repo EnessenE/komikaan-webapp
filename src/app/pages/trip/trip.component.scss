@@ -194,6 +194,16 @@ $bg-light: #f8f9fa;
         }
     }
 
+    // --- Canceled stop ---
+    &.canceled {
+        .info-col .fw-bold { text-decoration: line-through; opacity: 0.6; }
+        .graphic-col {
+            .dot { border-color: #ef4444; background-color: #ef4444; }
+            .line { background-color: #fecaca; }
+            .small-dot { background-color: #ef4444; }
+        }
+    }
+
     // --- Passed State Logic ---
     &.passed {
         // Gray out the times

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnInit, OnDestroy  } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, NgZone, OnInit, OnDestroy  } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
@@ -6,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Title } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import {
+    canvas,
     circle,
     featureGroup,
     latLng,
@@ -13,6 +14,7 @@ import {
     Map as LeafletMap,
     tileLayer,
     FeatureGroup,
+    Renderer,
 } from 'leaflet';
 import { LeafletModule, LeafletControlLayersConfig } from '@bluehalo/ngx-leaflet';
 
@@ -37,6 +39,8 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
 
     map: LeafletMap | undefined;
     stationMarkerLayer: FeatureGroup = featureGroup();
+    // One shared canvas renderer: 1000+ SVG circle markers is slow, canvas is not.
+    private readonly markerRenderer: Renderer = canvas({ padding: 0.5 });
     
     options = {
         zoom: 8,
@@ -64,12 +68,15 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
 
     private stationsSub: Subscription | undefined;
     private loadTimeout: ReturnType<typeof setTimeout> | undefined;
+    private loadSeq = 0;
 
     constructor(
         private readonly apiService: ApiService,
         private readonly titleService: Title,
         private readonly route: ActivatedRoute,
         private readonly location: Location,
+        private readonly zone: NgZone,
+        private readonly cdr: ChangeDetectorRef,
     ) {
         this.titleService.setTitle('Train Stations Map · On-Time Performance');
     }
@@ -100,16 +107,24 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
     onMapReady(map: LeafletMap): void {
         this.map = map;
         this.refreshMapSize();
-        this.scheduleViewportLoad(true);
-        map.on('moveend', () => {
+        this.scheduleViewportLoad(0);
+        // Leaflet's own event system is not zone-patched: without this, viewport loads
+        // triggered by pan/zoom run outside Angular and the view never updates
+        // (stuck "Loading..." overlay).
+        map.on('move', () => this.zone.run(() => {
+            // Follow the area while panning: longer debounce so it doesn't fire
+            // constantly mid-drag, moveend below does the final load.
+            this.scheduleViewportLoad(400);
+        }));
+        map.on('moveend', () => this.zone.run(() => {
             this.updateUrl();
-            this.scheduleViewportLoad(false);
-        });
-        map.on('zoomend', () => {
+            this.scheduleViewportLoad(220);
+        }));
+        map.on('zoomend', () => this.zone.run(() => {
             this.updateUrl();
             this.displayStations();
-            this.scheduleViewportLoad(false);
-        });
+            this.scheduleViewportLoad(220);
+        }));
     }
 
     @HostListener('window:resize')
@@ -117,14 +132,13 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
         this.refreshMapSize();
     }
 
-    private scheduleViewportLoad(immediate: boolean): void {
+    private scheduleViewportLoad(delayMs: number): void {
         if (!this.map) return;
 
         if (this.loadTimeout) {
             clearTimeout(this.loadTimeout);
         }
 
-        const delayMs = immediate ? 0 : 220;
         this.loadTimeout = setTimeout(() => this.loadStationsForViewport(), delayMs);
     }
 
@@ -137,6 +151,7 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
 
         this.loading = true;
         this.stationsSub?.unsubscribe();
+        const seq = ++this.loadSeq;
         this.stationsSub = this.apiService.GetTrainStationPerformance(
             bounds.getSouth(),
             bounds.getNorth(),
@@ -145,14 +160,18 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
             limit,
         ).subscribe({
             next: (stations) => {
+                if (seq !== this.loadSeq) return; // superseded by a newer viewport load
                 this.stationsList = stations ?? [];
                 this.displayStations();
                 this.loading = false;
                 this.lastUpdated = new Date();
+                this.cdr.detectChanges();
             },
             error: (err) => {
+                if (seq !== this.loadSeq) return;
                 this.error = err;
                 this.loading = false;
+                this.cdr.detectChanges();
             },
         });
     }
@@ -167,41 +186,34 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
             if (!isFinite(stationData.latitude) || !isFinite(stationData.longitude)) continue;
             const stationLatLng = latLng(stationData.latitude, stationData.longitude);
             
-            // Color based on on-time percentage; grey = no live data
-            let color = '#9e9e9e';
-            if (stationData.totalTripsCount > 0) {
-                color = '#28a745'; // Green - good
-                if (stationData.onTimePercentage < 80) {
-                    color = '#ffc107'; // Yellow - warning
-                }
-                if (stationData.onTimePercentage < 60) {
-                    color = '#dc3545'; // Red - bad
-                }
-            }
+            // Traffic-light palette; grey = no live data
+            const color = this.getPerformanceColor(stationData.onTimePercentage, stationData.totalTripsCount > 0);
 
             const marker = circle(stationLatLng, {
                 radius,
                 color,
                 fillColor: color,
-                fillOpacity: 0.7,
-                weight: 2,
+                fillOpacity: 0.75,
+                weight: 1.5,
+                renderer: this.markerRenderer,
             });
 
             const onTimeLabel = stationData.totalTripsCount > 0
-                ? `On-time: ${stationData.onTimePercentage.toFixed(1)}%`
+                ? `On-time ${stationData.onTimePercentage.toFixed(1)}%`
                 : 'No live data';
+            const onTimeColor = this.getPerformanceColor(stationData.onTimePercentage, stationData.totalTripsCount > 0);
             const stopUrl = `/stops/${encodeURIComponent(stationData.primaryStopId)}/${stationData.stopType}`;
             const performanceText = `
                 <strong>${stationData.stopName}</strong><br/>
                 <small class="text-muted">Type ${stationData.stopType}</small><br/>
                 <div class="mt-2">
                     <div class="mb-2">
-                        <span class="badge bg-info">${onTimeLabel}</span>
+                        <span class="badge" style="background-color:${onTimeColor};color:#fff">${onTimeLabel}</span>
                     </div>
-                    <div class="mb-2">
-                        <span class="badge bg-warning">Delayed: ${stationData.delayCount}</span>
-                        <span class="badge bg-danger">Canceled: ${stationData.cancellationCount}</span>
-                        <span class="badge bg-secondary">Total: ${stationData.totalTripsCount}</span>
+                    <div class="mb-2 small text-muted">
+                        Delayed: <strong>${stationData.delayCount}</strong>
+                        &middot; Canceled: <strong>${stationData.cancellationCount}</strong>
+                        &middot; Total: <strong>${stationData.totalTripsCount}</strong>
                     </div>
                     <a href="${stopUrl}" style="display:inline-block;margin-top:8px;padding:4px 10px;background:#0d6efd;color:#fff;border-radius:4px;text-decoration:none;font-size:0.85rem">View Departures</a>
                 </div>
@@ -243,16 +255,12 @@ export class TrainStationsComponent implements OnInit, OnDestroy {
         return 150;
     }
 
-    getPerformanceColor(percentage: number): string {
-        if (percentage >= 80) return '#28a745';
-        if (percentage >= 60) return '#ffc107';
-        return '#dc3545';
-    }
-
-    getPerformanceBadgeClass(percentage: number): string {
-        if (percentage >= 80) return 'bg-success';
-        if (percentage >= 60) return 'bg-warning';
-        return 'bg-danger';
+    getPerformanceColor(percentage: number, hasData: boolean): string {
+        if (!hasData) return '#9ca3af';      // grey — no live data
+        if (percentage >= 90) return '#16a34a'; // green — great
+        if (percentage >= 80) return '#65a30d'; // lime — good
+        if (percentage >= 60) return '#f59e0b'; // amber — warning
+        return '#dc2626';                       // red — poor
     }
 
     getStopTypeLabel(stopType: number | string): string {

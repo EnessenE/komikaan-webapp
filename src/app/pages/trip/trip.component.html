@@ -254,6 +254,7 @@
                                     class="timeline-item pb-4"
                                     [class.passed]="isStopPassed(stop)"
                                     [class.pass-through]="isPassThrough(stop)"
+                                    [class.canceled]="stop.canceled"
                                     [class.last-item]="last"
                                 >
                                     <!-- Time (Flex Column) -->
@@ -270,14 +271,17 @@
                                         </div>
 
                                         <!-- Status Badge -->
-                                        @if (stop.tripScheduleRelationship?.toLowerCase() != 'scheduled') {
+                                        @if (stop.canceled) {
                                             <div class="my-1 d-flex justify-content-end">
-                                                <span class="badge bg-danger">{{ stop.tripScheduleRelationship }}</span>
+                                                <span class="tag-label tag-danger"><i class="bi bi-x-circle"></i>canceled</span>
                                             </div>
-                                        }
-                                        @if (stop.tripScheduleRelationship?.toLowerCase() == 'scheduled' && stop.stopScheduleRelationship?.toLowerCase() != 'scheduled') {
+                                        } @else if (stop.stopScheduleRelationship?.toLowerCase() == 'skipped') {
                                             <div class="my-1 d-flex justify-content-end">
-                                                <span class="badge bg-danger">{{ stop.stopScheduleRelationship }}</span>
+                                                <span class="tag-label tag-warning" title="This train no longer stops here"><i class="bi bi-skip-forward"></i>skipped here</span>
+                                            </div>
+                                        } @else if (stop.tripScheduleRelationship && stop.tripScheduleRelationship.toLowerCase() != 'scheduled') {
+                                            <div class="my-1 d-flex justify-content-end">
+                                                <span class="tag-label tag-danger">{{ stop.tripScheduleRelationship }}</span>
                                             </div>
                                         }
                                         

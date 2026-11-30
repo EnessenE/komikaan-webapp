@@ -13,6 +13,7 @@ import { LeafletModule, LeafletControlLayersConfig } from '@bluehalo/ngx-leaflet
 // Project Imports
 import { ApiService } from '../../services/api.service';
 import { GTFSStop } from '../../models/gtfsstop';
+import { flagEmoji, placeLabel } from '../../utils/place.utils';
 import { TimeOnlySelectionComponent } from '../../comps/time-only-selection/time-only-selection.component';
 import { TrackSelectionComponent } from '../../comps/track-selection/track-selection.component';
 import { LoadingComponent } from '../../comps/loading/loading.component';
@@ -160,6 +161,14 @@ export class DeparturesComponent implements OnInit, OnDestroy {
         return this.stop?.stopType?.toString() ?? '';
     }
 
+    flagOf(country: string | null | undefined): string {
+        return flagEmoji(country);
+    }
+
+    placeText(place: string | null | undefined, province: string | null | undefined): string {
+        return placeLabel(place, province);
+    }
+
     getStopTypeIcon(type: string | undefined): string {
         const t = type?.toString()?.toLowerCase() || '';
         if (t.includes('bus')) return 'bi-bus-front';
@@ -179,9 +188,18 @@ export class DeparturesComponent implements OnInit, OnDestroy {
         return 'text-secondary';
     }
 
+    // Effective display time: actual when present, otherwise planned. Used for both
+    // sorting context and the day separator so rows without realtime data don't
+    // trigger phantom separators (NaN !== NaN bug).
+    effectiveTime(trip: any): Date | string | null {
+        return trip?.actualDepartureTime ?? trip?.plannedDepartureTime ?? trip?.actualArrivalTime ?? trip?.plannedArrivalTime ?? null;
+    }
+
     isNewDay(current: any, previous: any): boolean {
-        if (!previous || !current.actualArrivalTime) return false;
-        return new Date(current.actualArrivalTime).getDate() !== new Date(previous.actualArrivalTime).getDate();
+        const cur = this.effectiveTime(current);
+        const prev = this.effectiveTime(previous);
+        if (!cur || !prev) return false;
+        return new Date(cur).getDate() !== new Date(prev).getDate();
     }
 
     /**

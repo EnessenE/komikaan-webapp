@@ -16,3 +16,17 @@
 }
 html, body { height: 100%; }
 body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+
+/* Inline status labels — plain text, no badge chrome */
+.tag-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+}
+.tag-label i { font-size: 0.7rem; margin-right: 2px; }
+.tag-danger  { color: #dc2626; }
+.tag-warning { color: #b45309; }
+.tag-info    { color: #0369a1; }
+.tag-muted   { color: #64748b; }
+.tag-label strong { font-weight: 700; }

@@ -24,6 +24,14 @@
                         <!-- 1. TITLE ROW -->
                         <h1 class="display-5 fw-bold mb-2 text-dark">{{ stop.name }}</h1>
 
+                        <!-- Place (flag + municipality, province) -->
+                        @if (stop.place) {
+                            <p class="text-muted mb-2 place-line">
+                                <span class="place-flag">{{ flagOf(stop.country) }}</span>
+                                {{ placeText(stop.place, stop.province) }}
+                            </p>
+                        }
+
                         <!-- 2. METADATA ROW (Badges & Type) -->
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <span
@@ -283,7 +291,12 @@
 
                                     <!-- Content -->
                                     <div class="flex-grow-1">
-                                        <h6 class="fw-bold mb-1">{{ alert.headerText }}</h6>
+                                        <h6 class="fw-bold mb-1">
+                                            <a [routerLink]="['/alerts', alert.dataOrigin, alert.id]" class="alert-title-link text-decoration-none text-dark">
+                                                {{ alert.headerText }}
+                                                <i class="bi bi-chevron-right small text-muted"></i>
+                                            </a>
+                                        </h6>
                                         <p class="mb-3">{{ alert.descriptionText }}</p>
 
                                         <!-- Meta Details -->
@@ -317,17 +330,26 @@
                                                 | End: {{ alert.endTime | date: 'dd/MM/yyyy HH:mm' }}
                                             </span>
 
-                                            @if (alert.url) {
+                                            <span class="d-inline-flex gap-2">
                                                 <a
-                                                    [href]="alert.url"
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
+                                                    [routerLink]="['/alerts', alert.dataOrigin, alert.id]"
                                                     class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
                                                 >
-                                                    More Info
-                                                    <i class="bi bi-box-arrow-up-right"></i>
+                                                    Details
+                                                    <i class="bi bi-info-circle"></i>
                                                 </a>
-                                            }
+                                                @if (alert.url) {
+                                                    <a
+                                                        [href]="alert.url"
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                                                    >
+                                                        More Info
+                                                        <i class="bi bi-box-arrow-up-right"></i>
+                                                    </a>
+                                                }
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -350,74 +372,64 @@
                             <!-- Date Separator -->
                             @if (i > 0 && isNewDay(trip, stop.departures![i - 1])) {
                                 <div class="day-separator">
-                                    <span>{{ trip.actualArrivalTime | date: 'EEEE, d MMMM' }}</span>
+                                    <span>{{ effectiveTime(trip) | date: 'EEEE, d MMMM' }}</span>
                                 </div>
                             }
 
                             <a
                                 [routerLink]="['/trip', trip.tripId]"
-                                class="departure-row d-flex align-items-center p-3 border-bottom text-decoration-none text-dark"
+                                class="departure-row border-bottom text-decoration-none text-dark"
                                 [class.canceled-row]="trip.canceled"
                             >
-                                <!-- 1. Time -->
-                                <div class="col-time d-flex flex-column align-items-start justify-content-center me-3">
-                                    @if (
-                                        (trip.tripScheduleRelationship && (trip.tripScheduleRelationship.toLocaleLowerCase() == 'canceled' || trip.tripScheduleRelationship.toLocaleLowerCase() == 'skipped')) ||
-                                        (trip.stopScheduleRelationship && (trip.stopScheduleRelationship.toLocaleLowerCase() == 'canceled' || trip.stopScheduleRelationship.toLocaleLowerCase() == 'skipped'))
-                                    ) {
-                                        <span
-                                            class="badge bg-danger mb-1"
-                                            style="font-size: 0.6rem"
-                                        >
-                                            canceled
-                                        </span>
-                                        <span class="text-decoration-line-through text-muted small">
-                                            {{ trip.plannedDepartureTime | date: 'HH:mm' }}
-                                        </span>
+                                <!-- 1. Time (fixed-width monospace column) -->
+                                <div class="col-time">
+                                    @if (trip.canceled) {
+                                        <span class="time-main canceled-time">{{ trip.plannedDepartureTime | date: 'HH:mm' }}</span>
+                                        <span class="tag-label tag-danger status-line"><i class="bi bi-x-circle"></i>canceled</span>
                                     } @else {
-                                        <app-time-only-selection
-                                            [actual]="trip.actualDepartureTime"
-                                            [planned]="trip.plannedDepartureTime"
-                                            [tripScheduleRelationship]="trip.tripScheduleRelationship"
-                                            [stopScheduleRelationship]="trip.stopScheduleRelationship"
-                                        ></app-time-only-selection>
-
-                                        <!-- REFINED REALTIME INDICATOR -->
+                                        <span class="time-main">
+                                            <app-time-only-selection
+                                                [actual]="trip.actualDepartureTime"
+                                                [planned]="trip.plannedDepartureTime"
+                                                [tripScheduleRelationship]="trip.tripScheduleRelationship"
+                                                [stopScheduleRelationship]="trip.stopScheduleRelationship"
+                                            ></app-time-only-selection>
+                                        </span>
                                         @if (trip.realTime) {
-                                            <div class="live-indicator">
-                                                <span class="pulse-dot"></span>
-                                                <span class="live-text d-none d-sm-inline">Live</span>
-                                            </div>
+                                            <span class="live-indicator status-line"><span class="pulse-dot"></span>Live</span>
                                         }
                                     }
                                 </div>
 
-                                <!-- 2. Route Badge -->
-                                <div class="col-badge me-3">
+                                <!-- 2. Route pill (fixed-width column, truncates long names) -->
+                                <div class="col-route">
                                     <span
                                         class="route-pill"
                                         [style.background-color]="'#' + (trip.routeColor || '333')"
                                         [style.color]="'#' + (trip.routeTextColor || 'fff')"
+                                        [title]="trip.routeLongName || trip.routeShortName"
                                     >
                                         {{ trip.routeShortName }}
                                     </span>
                                 </div>
 
-                                <!-- 3. Destination -->
-                                <div class="col-destination flex-grow-1 text-truncate">
+                                <!-- 3. Train number (fixed-width column so rows align) -->
+                                <div class="col-nr">{{ trip.shortname || '—' }}</div>
+
+                                <!-- 4. Destination -->
+                                <div class="col-dest text-truncate">
                                     <!-- Main Destination & Badges -->
                                     <div class="d-flex align-items-center flex-wrap gap-2">
                                         <span class="fw-bold text-truncate destination-text">
-                                            {{ trip.headsign || trip.stopHeadsign || trip.routeLongName }}
+                                            {{ trip.headsign && trip.headsign !== stop.name ? trip.headsign : (trip.routeLongName || trip.headsign || trip.stopHeadsign) }}
                                         </span>
 
                                         @if (trip.stopHeadsign && trip.stopHeadsign !== trip.headsign) {
                                             <span
-                                                class="badge bg-info text-dark d-flex align-items-center gap-1 shadow-sm"
+                                                class="tag-label tag-info"
                                                 title="This text is shown on the vehicle display"
                                             >
-                                                <i class="bi bi-display"></i>
-                                                {{ trip.stopHeadsign }}
+                                                <i class="bi bi-display"></i>{{ trip.stopHeadsign }}
                                             </span>
                                         }
                                     </div>
@@ -427,30 +439,27 @@
                                         <span>{{ trip.operator }}</span>
                                         @if (trip.startsFrom) {
                                             <span
-                                                class="ms-3 d-inline-flex align-items-center gap-1"
+                                                class="tag-label tag-muted ms-3"
                                                 title="This service starts its journey at {{ trip.startsFrom }}"
                                             >
                                                 <i class="bi bi-box-arrow-in-right"></i>
-                                                Starts from:
-                                                <strong>{{ trip.startsFrom }}</strong>
+                                                Starts from&nbsp;<strong>{{ trip.startsFrom }}</strong>
                                             </span>
                                         }
                                         @if (trip.endsAt) {
                                             <span
-                                                class="ms-3 d-inline-flex align-items-center gap-1"
-                                                title="This service terminates at {{ trip.endsAt }}"
-                                                style="color: red"
+                                                class="tag-label tag-danger ms-3"
+                                                title="This service terminates early at {{ trip.endsAt }}"
                                             >
                                                 <i class="bi bi-flag-fill"></i>
-                                                Ends at:
-                                                <strong style="color: red">{{ trip.endsAt }}</strong>
+                                                Ends at {{ trip.endsAt }}
                                             </span>
                                         }
                                     </div>
                                 </div>
 
-                                <!-- 4. Platform -->
-                                <div class="col-platform text-end ms-2">
+                                <!-- 5. Platform (fixed-width, right aligned) -->
+                                <div class="col-platform">
                                     <app-track-selection
                                         [plannedTrack]="trip.plannedPlatform"
                                         [actualTrack]="trip.actualPlatform"
@@ -458,8 +467,8 @@
                                     ></app-track-selection>
                                 </div>
 
-                                <!-- 5. Chevron -->
-                                <div class="col-action ms-3 text-muted d-none d-sm-block">
+                                <!-- 6. Chevron -->
+                                <div class="col-action">
                                     <i class="bi bi-chevron-right"></i>
                                 </div>
                             </a>

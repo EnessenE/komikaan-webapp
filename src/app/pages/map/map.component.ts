@@ -40,7 +40,9 @@ export class MapComponent implements OnInit, OnDestroy {
     lastUpdated: Date | undefined;
     minShapeZoom = 12;
     minStopZoom = 13;
-    fullShapes = true;
+    // Clip shapes to the viewport: full shapes make long-distance feeds (flixbus etc.)
+    // return their entire Europe-wide geometry for a small viewport — huge payloads.
+    fullShapes = false;
 
     map: LeafletMap | undefined;
     routeLineLayer: FeatureGroup = featureGroup();
@@ -165,7 +167,7 @@ export class MapComponent implements OnInit, OnDestroy {
         }
 
         const bounds = this.map.getBounds();
-        const shapeLimit = zoom <= 7 ? 100 : zoom <= 8 ? 200 : zoom <= 9 ? 350 : zoom <= 11 ? 550 : 900;
+        const shapeLimit = zoom <= 7 ? 100 : zoom <= 8 ? 200 : zoom <= 9 ? 350 : zoom <= 11 ? 550 : zoom === 12 ? 600 : 900;
         const stopLimit = zoom < this.minStopZoom ? 0 : 7000;
         const requestKey = [
             zoom,
@@ -220,10 +222,10 @@ export class MapComponent implements OnInit, OnDestroy {
             return;
         }
 
-        this.displayRoutesAndStops(this.shapes, zoom >= this.minStopZoom ? this.stops : []);
+        this.displayRoutesAndStops(this.shapes, zoom >= this.minStopZoom ? this.stops : [], zoom);
     }
 
-    private displayRoutesAndStops(shapes: GTFSShape[], stops: GTFSSearchStop[] = []): void {
+    private displayRoutesAndStops(shapes: GTFSShape[], stops: GTFSSearchStop[] = [], zoom = 12): void {
         if (!this.map) return;
 
         this.routeLineLayer.clearLayers();
@@ -244,29 +246,36 @@ export class MapComponent implements OnInit, OnDestroy {
             const coordinates = shapeGroup.map((shape) => latLng(shape.latitude, shape.longitude));
             const shapeId = shapeGroup[0].id ?? '';
             const dataOrigin = shapeGroup[0].dataOrigin ?? '';
+            // Color each line with its route's own GTFS color when available
+            const routeColor = shapeGroup[0].routeColor?.trim();
             const line = polyline(coordinates, {
-                color: '#2563eb',
-                weight: 4,
-                opacity: 0.7,
+                color: routeColor ? `#${routeColor}` : '#2563eb',
+                weight: zoom >= 14 ? 4 : 3,
+                opacity: 0.75,
                 lineCap: 'round',
                 lineJoin: 'round',
                 renderer: this.shapeRenderer,
             });
+            const routeLabel = shapeGroup[0].routeShortName
+                ? `${shapeGroup[0].routeShortName} · `
+                : '';
+            line.bindTooltip(`${routeLabel}${dataOrigin}`, { sticky: true });
             line.on('click', (e: LeafletMouseEvent) => this.onShapeClick(e, line));
             this.routeLineLayer.addLayer(line);
         }
 
-        // Display stops
+        // Display stops (canvas-rendered like the lines: thousands of SVG circles stall the page)
         for (const stop of stops) {
             if (!stop.adjustedCoordinates || stop.adjustedCoordinates.length === 0) continue;
             const coord = stop.adjustedCoordinates[0];
             const stopLatLng = latLng(coord.latitude, coord.longitude);
             const marker = circle(stopLatLng, {
-                radius: 100,
+                radius: zoom >= 15 ? 60 : 100,
                 color: '#ff6b6b',
                 fillColor: '#ff6b6b',
                 fillOpacity: 0.6,
                 weight: 1,
+                renderer: this.shapeRenderer,
             });
 
             const stopUrl = `/stops/${encodeURIComponent(stop.id)}/${stop.stopType}`;

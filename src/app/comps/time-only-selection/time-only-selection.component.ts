@@ -23,7 +23,7 @@ export class TimeOnlySelectionComponent {
 
   formatTime(value: Date | string | null | undefined): string {
     if (!value) return '—';
-    return formatDate(value, 'HH:mm:ss', this.locale, this.timeZone || undefined);
+    return formatDate(value, 'HH:mm', this.locale, this.timeZone || undefined);
   }
 
   hasDisplayedDelay(): boolean {
