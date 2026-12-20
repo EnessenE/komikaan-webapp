@@ -58,3 +58,11 @@ code {
 .table th {
     white-space: nowrap;
 }
+
+.row-muted {
+    opacity: 0.55;
+}
+
+.table-danger > td {
+    background-color: #fef2f2;
+}

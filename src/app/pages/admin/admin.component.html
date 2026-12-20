@@ -4,7 +4,7 @@
         <div>
             <strong>Mockup — static sample data.</strong>
             No API, no database, nothing here is live, and no button does anything.
-            Layout only, for deciding what an admin section should show.
+            Values are shaped like the tables they would read from, so the layout can be judged first.
         </div>
     </div>
 
@@ -19,7 +19,7 @@
                 <div class="card-body">
                     <div class="kpi-label">Feeds past their interval</div>
                     <div class="kpi-value">{{ totals.stale }} <span class="kpi-of">/ {{ totals.feeds }}</span></div>
-                    <div class="kpi-note">{{ freshShare }}% within interval</div>
+                    <div class="kpi-note">{{ freshShare }}% within interval · {{ totals.disabled }} disabled</div>
                 </div>
             </div>
         </div>
@@ -33,20 +33,20 @@
             </div>
         </div>
         <div class="col-6 col-lg-3">
-            <div class="card h-100 kpi">
+            <div class="card h-100 kpi kpi-warning">
                 <div class="card-body">
-                    <div class="kpi-label">Flapping alerts (24 h)</div>
-                    <div class="kpi-value">{{ totals.flapping }}</div>
-                    <div class="kpi-note">added / removed repeatedly</div>
+                    <div class="kpi-label">Broken feeds</div>
+                    <div class="kpi-value">{{ totals.broken }}</div>
+                    <div class="kpi-note">"couldn't find a file"</div>
                 </div>
             </div>
         </div>
         <div class="col-6 col-lg-3">
             <div class="card h-100 kpi">
                 <div class="card-body">
-                    <div class="kpi-label">Failed imports</div>
-                    <div class="kpi-value">{{ totals.failed }}</div>
-                    <div class="kpi-note">last 24 h</div>
+                    <div class="kpi-label">Realtime streams</div>
+                    <div class="kpi-value">{{ totals.realtimeEnabled }} <span class="kpi-of">/ {{ totals.realtimeConfigs }}</span></div>
+                    <div class="kpi-note">{{ totals.realtimeStale }} stale · {{ totals.flapping }} flapping alerts</div>
                 </div>
             </div>
         </div>
@@ -104,12 +104,8 @@
                                 <td>{{ entry.submitted | date: 'HH:mm' }}</td>
                                 <td>{{ entry.waiting }}</td>
                                 <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled>
-                                        Retry
-                                    </button>
-                                    <button class="btn btn-sm btn-outline-danger" type="button" disabled>
-                                        Drop
-                                    </button>
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled>Retry</button>
+                                    <button class="btn btn-sm btn-outline-danger" type="button" disabled>Drop</button>
                                 </td>
                             </tr>
                         }
@@ -171,11 +167,118 @@
         </div>
     }
 
+    @if (activePanel() === 'suppliers') {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Suppliers — the actual import configuration</span>
+                <span class="text-muted small">would read <code>supplier_configurations</code></span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Retrieval</th>
+                            <th>Polling</th>
+                            <th>Enabled</th>
+                            <th>State</th>
+                            <th>Last check</th>
+                            <th>Last import</th>
+                            <th>Duration</th>
+                            <th>ETag</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (row of suppliers; track row.name) {
+                            <tr [class.row-muted]="!row.enabled">
+                                <td class="fw-semibold">{{ row.name }}</td>
+                                <td class="text-muted small">{{ row.retrieval }}</td>
+                                <td>{{ row.polling }}</td>
+                                <td>
+                                    <span class="tag-label" [class.tag-info]="row.enabled" [class.tag-danger]="!row.enabled">
+                                        <i class="bi" [class.bi-check-circle]="row.enabled" [class.bi-slash-circle]="!row.enabled"></i>
+                                        {{ row.enabled ? 'on' : 'off' }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span
+                                        class="tag-label"
+                                        [class.tag-danger]="isBroken(row.state) || row.state === 'Import pending'"
+                                        [class.tag-warning]="row.state === 'Importing'"
+                                    >
+                                        {{ row.state }}
+                                    </span>
+                                </td>
+                                <td class="small">{{ row.lastCheck | date: 'dd MMM HH:mm' }}</td>
+                                <td class="small">{{ row.lastImport ? (row.lastImport | date: 'dd MMM HH:mm') : '—' }}</td>
+                                <td class="small text-muted">{{ row.duration }}</td>
+                                <td><code class="text-muted">{{ row.etag }}</code></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-muted small">
+                57 rows in total. ETag is what suppresses a re-import when the upstream file has not changed — useful
+                when a feed looks stuck but is genuinely unchanged.
+            </div>
+        </div>
+    }
+
+    @if (activePanel() === 'realtime') {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Realtime streams</span>
+                <span class="text-muted small">would read <code>realtime_configurations</code> + <code>trip_updates</code></span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Origin</th>
+                            <th>Enabled</th>
+                            <th>Polling</th>
+                            <th>Last attempt</th>
+                            <th>Trip updates</th>
+                            <th>Positions</th>
+                            <th>Message lag</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (row of realtime; track row.origin) {
+                            <tr [class.table-danger]="row.stale">
+                                <td class="fw-semibold">{{ row.origin }}</td>
+                                <td>
+                                    <span class="tag-label" [class.tag-info]="row.enabled" [class.tag-danger]="!row.enabled">
+                                        {{ row.enabled ? 'on' : 'off' }}
+                                    </span>
+                                </td>
+                                <td>{{ row.polling }}</td>
+                                <td class="small">{{ row.lastAttempt | date: 'HH:mm:ss' }}</td>
+                                <td>{{ row.tripUpdates | number }}</td>
+                                <td>{{ row.positions | number }}</td>
+                                <td>
+                                    <span class="tag-label" [class.tag-danger]="row.stale" [class.tag-info]="!row.stale">
+                                        <i class="bi bi-broadcast"></i> {{ row.lagLabel }}
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-muted small">
+                Message lag is <code>now() - max(trip_updates.last_updated)</code> per origin — it catches a stream that
+                keeps polling but has silently stopped delivering, which the import state never shows.
+            </div>
+        </div>
+    }
+
     @if (activePanel() === 'flaps') {
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span>Alert flaps — add / remove history</span>
-                <span class="text-muted small">would read alert change history</span>
+                <span>Alert flaps — create / delete history</span>
+                <span class="text-muted small">would read <code>alerts_history</code></span>
             </div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0 align-middle">
@@ -187,7 +290,7 @@
                             <th class="text-nowrap">Toggles</th>
                             <th class="text-nowrap">Last change</th>
                             <th>Now</th>
-                            <th>Timeline</th>
+                            <th>Timeline (24 h)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -203,7 +306,7 @@
                                         <span class="tag-label tag-info">{{ row.toggles }}</span>
                                     }
                                 </td>
-                                <td>{{ row.lastChange | date: 'HH:mm' }}</td>
+                                <td class="text-nowrap">{{ row.lastChange | date: 'HH:mm' }}</td>
                                 <td>
                                     <span class="tag-label" [class.tag-info]="row.current === 'active'" [class.tag-danger]="row.current === 'inactive'">
                                         {{ row.current }}
@@ -216,8 +319,52 @@
                 </table>
             </div>
             <div class="card-footer text-muted small">
-                This is the pattern reported on <code>alerts/OpenOV/8047534</code>: one alert re-entering the feed on a
-                ~7 minute cadence.
+                <code>alerts_history</code> records 187k creates and 176k deletes overall. Grouping by
+                <code>alert_id</code> over 24 h separates a genuinely new alert from one being deleted and re-created on
+                every poll — the <code>OpenOV/8047534</code> case, and far worse on <code>De Lijn</code> vehicle entities.
+            </div>
+        </div>
+    }
+
+    @if (activePanel() === 'failures') {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Failures — feeds that cannot be imported at all</span>
+                <span class="text-muted small">would read <code>supplier_configurations</code> failure columns</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Feed</th>
+                            <th>State</th>
+                            <th class="text-nowrap">Last check failure</th>
+                            <th class="text-nowrap">Last import failure</th>
+                            <th>Detail</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (row of failures; track row.feed) {
+                            <tr>
+                                <td class="fw-semibold">{{ row.feed }}</td>
+                                <td><span class="tag-label tag-danger">{{ row.state }}</span></td>
+                                <td class="text-nowrap small">{{ row.lastCheckFailure | date: 'dd MMM HH:mm' }}</td>
+                                <td class="text-nowrap small text-muted">
+                                    {{ row.lastImportFailure ? (row.lastImportFailure | date: 'dd MMM yyyy') : 'never imported' }}
+                                </td>
+                                <td class="small text-muted">{{ row.detail }}</td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled>Force check</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-muted small">
+                These four have not imported successfully in months — they are invisible on the public site but they
+                inflate the stale count. The detail text is illustrative; the real column only holds timestamps today.
             </div>
         </div>
     }
