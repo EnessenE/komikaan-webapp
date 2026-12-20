@@ -14,6 +14,7 @@ import { LeafletModule, LeafletControlLayersConfig } from '@bluehalo/ngx-leaflet
 import { ApiService } from '../../services/api.service';
 import { GTFSStop } from '../../models/gtfsstop';
 import { flagEmoji, placeLabel } from '../../utils/place.utils';
+import { staleSchedule, StaleScheduleView } from '../../utils/feed-freshness';
 import { TimeOnlySelectionComponent } from '../../comps/time-only-selection/time-only-selection.component';
 import { TrackSelectionComponent } from '../../comps/track-selection/track-selection.component';
 import { LoadingComponent } from '../../comps/loading/loading.component';
@@ -31,6 +32,14 @@ import { Alert } from '../../models/gtfsalert';
 })
 export class DeparturesComponent implements OnInit, OnDestroy {
     stop: GTFSStop | undefined;
+
+    /**
+     * Age of the timetable behind this stop. A week-old schedule keeps showing departures that no
+     * longer run, because the realtime feed only cancels trips its own schedule knows about.
+     */
+    get scheduleAge(): StaleScheduleView {
+        return staleSchedule(this.stop?.lastUpdated);
+    }
     selectedStopId: string | undefined;
     selectedType: string | undefined;
     selectedDataOrigin: string | undefined;

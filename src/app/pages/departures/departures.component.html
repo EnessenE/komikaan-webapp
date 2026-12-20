@@ -24,6 +24,18 @@
                         <!-- 1. TITLE ROW -->
                         <h1 class="display-5 fw-bold mb-2 text-dark">{{ stop.name }}</h1>
 
+                        <!-- The static timetable is old enough that planned departures may no
+                             longer be running; realtime cannot cancel trips it never saw. -->
+                        @if (scheduleAge.stale) {
+                            <div class="alert alert-warning py-2 px-3 small" role="status">
+                                <strong>Timetable from {{ stop.lastUpdated | date:'d MMM yyyy' }}
+                                    ({{ scheduleAge.label }} old).</strong>
+                                Departures come from a static schedule that has not refreshed; realtime
+                                updates only cover trips that schedule still contains, so a service that
+                                was rerouted or cancelled may still be listed as planned.
+                            </div>
+                        }
+
                         <!-- Place (flag + municipality, province) -->
                         @if (stop.place) {
                             <p class="text-muted mb-2 place-line">

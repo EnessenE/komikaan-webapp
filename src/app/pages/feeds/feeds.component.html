@@ -8,6 +8,17 @@
     @if (error) {
         <div class="alert alert-danger">Failed to load feeds: {{ error.message || error }}</div>
     }
+    @if (!loading && staleFeeds.length > 0) {
+        <div class="alert alert-warning d-flex align-items-center gap-2" role="status">
+            <strong>{{ staleFeeds.length }} of {{ feeds?.length }} feeds</strong>
+            <span>
+                have missed at least one import compared to their polling interval. Worst:
+                <strong>{{ staleFeeds[0].name }}</strong>
+                (last import {{ freshness(staleFeeds[0]).ageLabel }} ago,
+                {{ freshness(staleFeeds[0]).ratioLabel }} its interval).
+            </span>
+        </div>
+    }
     <div [hidden]="!dataSource">
         <table
             mat-table
@@ -30,6 +41,32 @@
                     *matCellDef="let element"
                 >
                     <a routerLink="/feed/{{ element.name }}">{{ element.name }}</a>
+                </td>
+            </ng-container>
+            <ng-container matColumnDef="freshness">
+                <th
+                    mat-header-cell
+                    *matHeaderCellDef
+                    mat-sort-header
+                    sortActionDescription="Sort by how far behind the feed is"
+                    title="Age of the last successful import, expressed in polling intervals. Above 2x an import was missed."
+                >
+                    Freshness
+                </th>
+                <td
+                    mat-cell
+                    *matCellDef="let element"
+                    [title]="freshness(element).title"
+                >
+                    <span
+                        class="badge"
+                        [class.bg-danger]="freshness(element).severity === 'stale'"
+                        [class.bg-warning]="freshness(element).severity === 'warn'"
+                        [class.text-dark]="freshness(element).severity === 'warn'"
+                        [class.bg-success]="freshness(element).severity === 'ok'"
+                        [class.bg-secondary]="freshness(element).severity === 'unknown'"
+                    >{{ freshness(element).ratioLabel }}</span>
+                    <small class="text-muted ms-2">{{ freshness(element).ageLabel }}</small>
                 </td>
             </ng-container>
             <ng-container matColumnDef="credits">

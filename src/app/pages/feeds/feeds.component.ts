@@ -5,10 +5,11 @@ import { ApiService } from '../../services/api.service';
 import { Feed } from '../../models/feed';
 import { DatePipe } from '@angular/common';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
+import { MatSort, MatSortModule, MatSortable, Sort } from '@angular/material/sort';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { LoadingComponent } from "../../comps/loading/loading.component";
 import { StripHtmlPipe } from "../../pipes/strip-html.pipe";
+import { feedFreshness, FeedFreshnessView } from '../../utils/feed-freshness';
 
 @Component({
     changeDetection: ChangeDetectionStrategy.Default,
@@ -21,9 +22,12 @@ export class FeedsComponent implements OnInit, AfterViewInit {
     feeds: Feed[] | undefined;
     loading: boolean = false;
     error: any;
+    /** Frozen once so every row is measured against the same instant. */
+    readonly now = new Date();
     dataSource: MatTableDataSource<Feed, MatPaginator> = new MatTableDataSource();
     displayedColumns: string[] = [
         'name',
+        'freshness',
         'credits',
         'realTime',
         'downloadPending',
@@ -55,6 +59,21 @@ export class FeedsComponent implements OnInit, AfterViewInit {
 
     ngAfterViewInit() {
         this.dataSource.paginator = this.paginator;
+        this.dataSource.sort = this.sort;
+        this.sort.sort({ id: 'freshness', start: 'desc', disableClear: true } as MatSortable);
+    }
+
+    /**
+     * Freshness of one row, plus the sortable value derived from it: sorting the stale feeds to
+     * the top is the whole point, and `ratio` is what makes two suppliers polled at different
+     * rates comparable.
+     */
+    freshness(feed: Feed): FeedFreshnessView {
+        return feedFreshness(feed, this.now);
+    }
+
+    get staleFeeds(): Feed[] {
+        return (this.feeds ?? []).filter((feed) => this.freshness(feed).severity === 'stale');
     }
 
     ngOnInit(): void {
@@ -65,6 +84,10 @@ export class FeedsComponent implements OnInit, AfterViewInit {
                 this.feeds = data;
                 this.dataSource = new MatTableDataSource(this.feeds);
                 this.dataSource.sort = this.sort!;
+                this.dataSource.sortingDataAccessor = (feed, column) =>
+                    column === 'freshness'
+                        ? this.freshness(feed).ratio ?? -1
+                        : (feed as unknown as Record<string, string | number>)[column];
                 this.dataSource.paginator = this.paginator;
             },
             error: (error) => {
