@@ -17,6 +17,7 @@ import { DelaysComponent } from './pages/delays/delays.component';
 import { DelaysAlertsComponent } from './pages/delays/delays-alerts.component';
 import { DelaysStationsComponent } from './pages/delays/delays-stations.component';
 import { MorealphaComponent } from './app/pages/morealpha/morealpha.component';
+import { AdminComponent } from './pages/admin/admin.component';
 
 export const routes: Routes = [
     {
@@ -82,6 +83,10 @@ export const routes: Routes = [
     {
         path: 'delays/stations',
         component: DelaysStationsComponent,
+    },
+    {
+        path: 'admin',
+        component: AdminComponent,
     },
     {
         path: 'morealpha',

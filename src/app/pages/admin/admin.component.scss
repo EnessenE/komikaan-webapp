@@ -1,0 +1,60 @@
+.admin-page {
+    padding: 0.5rem 0 2rem;
+}
+
+.admin-tabs .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+}
+
+.kpi {
+    border-left: 4px solid #cbd5e1;
+}
+
+.kpi-danger {
+    border-left-color: #dc2626;
+}
+
+.kpi-warning {
+    border-left-color: #b45309;
+}
+
+.kpi-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.kpi-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.kpi-of {
+    font-size: 1rem;
+    font-weight: 500;
+    color: #94a3b8;
+}
+
+.kpi-note {
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.card-header {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+code {
+    font-size: 0.78rem;
+}
+
+.table th {
+    white-space: nowrap;
+}

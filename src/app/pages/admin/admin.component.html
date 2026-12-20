@@ -1,0 +1,224 @@
+<div class="admin-page">
+    <div class="alert alert-info d-flex align-items-start gap-2" role="status">
+        <i class="bi bi-cone-striped"></i>
+        <div>
+            <strong>Mockup — static sample data.</strong>
+            No API, no database, nothing here is live, and no button does anything.
+            Layout only, for deciding what an admin section should show.
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+        <h1 class="h4 mb-0">Admin</h1>
+        <span class="text-muted small">snapshot {{ now | date: 'dd MMM yyyy HH:mm' }} UTC (frozen sample)</span>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card h-100 kpi kpi-danger">
+                <div class="card-body">
+                    <div class="kpi-label">Feeds past their interval</div>
+                    <div class="kpi-value">{{ totals.stale }} <span class="kpi-of">/ {{ totals.feeds }}</span></div>
+                    <div class="kpi-note">{{ freshShare }}% within interval</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100 kpi kpi-warning">
+                <div class="card-body">
+                    <div class="kpi-label">Import queue</div>
+                    <div class="kpi-value">{{ totals.queued }}</div>
+                    <div class="kpi-note">oldest pending {{ totals.oldestPending }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100 kpi">
+                <div class="card-body">
+                    <div class="kpi-label">Flapping alerts (24 h)</div>
+                    <div class="kpi-value">{{ totals.flapping }}</div>
+                    <div class="kpi-note">added / removed repeatedly</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100 kpi">
+                <div class="card-body">
+                    <div class="kpi-label">Failed imports</div>
+                    <div class="kpi-value">{{ totals.failed }}</div>
+                    <div class="kpi-note">last 24 h</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-pills admin-tabs mb-3">
+        @for (panel of panels; track panel.id) {
+            <li class="nav-item">
+                <button
+                    type="button"
+                    class="nav-link"
+                    [class.active]="activePanel() === panel.id"
+                    (click)="selectPanel(panel.id)"
+                >
+                    <i class="bi {{ panel.icon }}"></i>
+                    {{ panel.label }}
+                </button>
+            </li>
+        }
+    </ul>
+
+    @if (activePanel() === 'queue') {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Import queue</span>
+                <span class="text-muted small">would read <code>GET v1/feeds/queue</code></span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Feed</th>
+                            <th>Request</th>
+                            <th>State</th>
+                            <th>Submitted</th>
+                            <th>Waiting</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (entry of queue; track entry.requestId) {
+                            <tr>
+                                <td class="fw-semibold">{{ entry.feed }}</td>
+                                <td><code>{{ entry.requestId }}</code></td>
+                                <td>
+                                    <span
+                                        class="tag-label"
+                                        [class.tag-danger]="entry.state === 'Retrying'"
+                                        [class.tag-warning]="entry.state === 'Importing'"
+                                        [class.tag-info]="entry.state === 'Pending'"
+                                    >
+                                        <i class="bi bi-circle-fill"></i> {{ entry.state }}
+                                    </span>
+                                </td>
+                                <td>{{ entry.submitted | date: 'HH:mm' }}</td>
+                                <td>{{ entry.waiting }}</td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" disabled>
+                                        Retry
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" type="button" disabled>
+                                        Drop
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-muted small">
+                Retry / Drop are mocked and disabled — they need write endpoints and real auth.
+            </div>
+        </div>
+    }
+
+    @if (activePanel() === 'freshness') {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Feed freshness (worst first)</span>
+                <span class="text-muted small">would read <code>komikaan_feed_staleness_ratio</code></span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Feed</th>
+                            <th>Origin</th>
+                            <th>Last import</th>
+                            <th>Age</th>
+                            <th>Interval</th>
+                            <th>Ratio</th>
+                            <th>State</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (row of freshness; track row.feed) {
+                            <tr>
+                                <td class="fw-semibold">{{ row.feed }}</td>
+                                <td class="text-muted">{{ row.dataOrigin }}</td>
+                                <td>{{ row.lastImport | date: 'dd MMM HH:mm' }}</td>
+                                <td>{{ row.ageLabel }}</td>
+                                <td>{{ row.intervalHours }} h</td>
+                                <td>
+                                    <span
+                                        class="tag-label"
+                                        [class.tag-danger]="severity(row.ratio) === 'danger'"
+                                        [class.tag-warning]="severity(row.ratio) === 'warning'"
+                                        [class.tag-info]="severity(row.ratio) === 'ok'"
+                                    >
+                                        {{ row.ratio | number: '1.0-2' }}x
+                                    </span>
+                                </td>
+                                <td class="text-muted small">{{ row.state }}</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-muted small">
+                Full list is 57 feeds — this shows the worst six for review.
+            </div>
+        </div>
+    }
+
+    @if (activePanel() === 'flaps') {
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Alert flaps — add / remove history</span>
+                <span class="text-muted small">would read alert change history</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Feed</th>
+                            <th>Alert</th>
+                            <th>Title</th>
+                            <th class="text-nowrap">Toggles</th>
+                            <th class="text-nowrap">Last change</th>
+                            <th>Now</th>
+                            <th>Timeline</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (row of flaps; track row.alertId) {
+                            <tr>
+                                <td class="fw-semibold">{{ row.feed }}</td>
+                                <td><code>{{ row.alertId }}</code></td>
+                                <td class="small">{{ row.title }}</td>
+                                <td>
+                                    @if (row.toggles > 2) {
+                                        <span class="tag-label tag-danger"><i class="bi bi-arrow-repeat"></i> {{ row.toggles }}</span>
+                                    } @else {
+                                        <span class="tag-label tag-info">{{ row.toggles }}</span>
+                                    }
+                                </td>
+                                <td>{{ row.lastChange | date: 'HH:mm' }}</td>
+                                <td>
+                                    <span class="tag-label" [class.tag-info]="row.current === 'active'" [class.tag-danger]="row.current === 'inactive'">
+                                        {{ row.current }}
+                                    </span>
+                                </td>
+                                <td class="small text-muted">{{ row.timeline.join(' · ') }}</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-muted small">
+                This is the pattern reported on <code>alerts/OpenOV/8047534</code>: one alert re-entering the feed on a
+                ~7 minute cadence.
+            </div>
+        </div>
+    }
+</div>
