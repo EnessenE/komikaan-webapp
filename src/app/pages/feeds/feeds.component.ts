@@ -72,8 +72,14 @@ export class FeedsComponent implements OnInit, AfterViewInit {
         return feedFreshness(feed, this.now);
     }
 
+    /**
+     * Stale feeds, worst first, so the banner names the feed that is actually furthest behind
+     * rather than whichever one the API happened to list first.
+     */
     get staleFeeds(): Feed[] {
-        return (this.feeds ?? []).filter((feed) => this.freshness(feed).severity === 'stale');
+        return (this.feeds ?? [])
+            .filter((feed) => this.freshness(feed).severity === 'stale')
+            .sort((a, b) => (this.freshness(b).ratio ?? 0) - (this.freshness(a).ratio ?? 0));
     }
 
     ngOnInit(): void {
