@@ -16,6 +16,10 @@ describe('feed freshness', () => {
         expect(parseIntervalSeconds('12:00:00')).toBe(43200);
         expect(parseIntervalSeconds('24:00:00')).toBe(86400);
         expect(parseIntervalSeconds('00:30:00')).toBe(1800);
+        // .NET writes a day component as "d.hh:mm:ss", so daily feeds are not "24:00:00"
+        expect(parseIntervalSeconds('1.00:00:00')).toBe(86400);
+        expect(parseIntervalSeconds('4.03:00:00')).toBe(356400); // 4 days + 3 hours
+        expect(parseIntervalSeconds('00:06:00.1234567')).toBe(360);
         expect(parseIntervalSeconds(null)).toBeNull();
         expect(parseIntervalSeconds('00:00:00')).toBeNull();
         expect(parseIntervalSeconds('nonsense')).toBeNull();

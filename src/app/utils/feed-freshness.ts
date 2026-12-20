@@ -25,6 +25,13 @@ export interface FeedFreshnessView {
     title: string;
 }
 
+/**
+ * `.NET` serialises a TimeSpan as "[-][d.]hh:mm:ss[.fffffff]". The day component matters here:
+ * daily feeds come back as "1.00:00:00", not "24:00:00", and parsing that as one hour would
+ * overstate their staleness by a factor of 24.
+ */
+const TIMESPAN_PATTERN = /^(?:(\d+)\.)?(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86400;
@@ -57,18 +64,21 @@ export function parseIntervalSeconds(interval: unknown): number | null {
         return null;
     }
 
-    const parts = interval.split(':');
-    if (parts.length < 2 || parts.length > 3) {
+    const match = TIMESPAN_PATTERN.exec(interval.trim());
+    if (!match) {
         return null;
     }
 
-    const numbers = parts.map((part) => Number.parseFloat(part));
-    if (numbers.some((value) => Number.isNaN(value))) {
-        return null;
-    }
+    const days = match[1] ? Number.parseInt(match[1], 10) : 0;
+    const hours = Number.parseInt(match[2], 10);
+    const minutes = Number.parseInt(match[3], 10);
+    const seconds = match[4] ? Number.parseInt(match[4], 10) : 0;
 
-    const [hours, minutes, seconds = 0] = numbers;
-    const total = hours * SECONDS_PER_HOUR + minutes * SECONDS_PER_MINUTE + seconds;
+    const total =
+        days * SECONDS_PER_DAY +
+        hours * SECONDS_PER_HOUR +
+        minutes * SECONDS_PER_MINUTE +
+        seconds;
 
     return total > 0 ? total : null;
 }
